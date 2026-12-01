@@ -1,0 +1,13 @@
+:root{--bg:#fff;--fg:#1a1a1f;--mut:#6b6b76;--acc:#5b3df5;--line:#e6e6ec}
+@media(prefers-color-scheme:dark){:root{--bg:#121216;--fg:#ececf1;--mut:#9a9aa8;--acc:#9d8cff;--line:#2a2a33}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+header{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg)}
+.logo{font-weight:800;font-size:1.3rem;color:var(--fg)}header form{flex:1}
+input{width:100%;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--fg);font:inherit}
+main{max-width:860px;margin:0 auto;padding:16px}small{color:var(--mut);margin-left:8px}
+.grid{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 16px}
+.list{list-style:none;padding:0}.list li,.tracks li{padding:8px 0;border-bottom:1px solid var(--line)}
+.tracks{padding-left:28px}.tracks li small{float:right}
+.lyrics{white-space:pre-wrap;font:inherit;font-size:1.1rem;line-height:1.8}
+footer{text-align:center;color:var(--mut);padding:24px;font-size:.85rem}

@@ -1,0 +1,7 @@
+.env
+dump/
+work/
+node_modules/
+dist/
+*.zip
+*.log
