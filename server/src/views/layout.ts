@@ -65,7 +65,9 @@ export function page(title: string, body: string, opts: { q?: string; descriptio
   </div>
 </header>
 <main id="conteudo" class="container">${body}</main>
-<footer class="footer">Notara · catálogo em construção · letras sem licença confirmada não são publicadas · ${new Date().getFullYear()}</footer>
+<footer class="footer">Notara · catálogo em construção · ${process.env.SHOW_DRAFT === 'true'
+    ? 'letras enviadas pela comunidade (LRCLIB); para pedir remoção, entre em contato'
+    : 'letras sem licença confirmada não são publicadas'} · ${new Date().getFullYear()}</footer>
 ${main('bottom-nav')}
 <script src="/app.js?v=3" defer></script>
 </body></html>`;
