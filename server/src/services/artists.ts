@@ -29,6 +29,49 @@ function cleanText(v: unknown, max: number): string | null {
   return t ? t.slice(0, max) : null;
 }
 
+async function uploadPhoto(buffer: Buffer): Promise<{ key: string; url: string; sha256: string; mime: string }> {
+  const img = sniffImage(buffer);
+  if (!img) throw new ValidationError('Foto inválida: envie JPEG, PNG ou WebP.');
+  if (buffer.length > PHOTO_MAX_BYTES) throw new ValidationError('Foto acima de 5 MB.');
+  const sha256 = createHash('sha256').update(buffer).digest('hex');
+  const key = `${NOTARA_PREFIX}artists/v1/${sha256}.${img.ext}`;
+  const up = await putObject(key, buffer, { contentType: img.mime, metadata: { sha256 }, prefix: NOTARA_PREFIX });
+  return { key, url: up.url, sha256, mime: img.mime };
+}
+
+export interface ArtistEdit {
+  name: string;
+  bio?: string | null;
+  countryCode?: string | null;
+  photo?: { buffer: Buffer } | null;
+  removePhoto?: boolean;
+}
+
+/**
+ * Edita um artista existente (admin). O slug NÃO muda ao renomear: os links públicos continuam valendo.
+ * Foto nova substitui a anterior; removePhoto apaga a referência (o objeto no Spaces fica, é content-addressed).
+ */
+export async function updateArtist(slug: string, input: ArtistEdit): Promise<{ slug: string }> {
+  const name = cleanText(input.name, 120);
+  if (!name) throw new ValidationError('Informe o nome do artista.');
+  const bio = cleanText(input.bio ?? null, 4000);
+  const country = cleanText(input.countryCode ?? null, 2)?.toUpperCase() ?? null;
+  if (country && !/^[A-Z]{2}$/.test(country)) throw new ValidationError('Código de país deve ter 2 letras (ex.: BR).');
+  const photo = input.photo ? await uploadPhoto(input.photo.buffer) : null;
+
+  const sets = ['name = $2', 'bio = $3', 'country_code = $4', 'updated_at = now()'];
+  const params: unknown[] = [slug, name, bio, country];
+  if (photo) {
+    params.push(photo.key, photo.url, photo.sha256, photo.mime);
+    sets.push('image_key = $5', 'image_url = $6', 'image_sha256 = $7', 'image_mime = $8');
+  } else if (input.removePhoto) {
+    sets.push('image_key = NULL', 'image_url = NULL', 'image_sha256 = NULL', 'image_mime = NULL');
+  }
+  const r = await pool.query(`UPDATE artists SET ${sets.join(', ')} WHERE slug = $1 RETURNING slug`, params);
+  if (!r.rowCount) throw new ValidationError('Artista não encontrado.');
+  return { slug };
+}
+
 /** Cadastra um artista (com foto e bibliografia opcionais). Sem colisão silenciosa de slug. */
 export async function createArtist(input: NewArtist): Promise<{ id: string; slug: string }> {
   const name = cleanText(input.name, 120);
@@ -41,20 +84,7 @@ export async function createArtist(input: NewArtist): Promise<{ id: string; slug
   const exists = await pool.query('SELECT 1 FROM artists WHERE slug = $1', [slug]);
   if (exists.rowCount) throw new ConflictError(`Já existe um artista com o slug "${slug}".`);
 
-  let photo: { key: string; url: string; sha256: string; mime: string } | null = null;
-  if (input.photo) {
-    const img = sniffImage(input.photo.buffer);
-    if (!img) throw new ValidationError('Foto inválida: envie JPEG, PNG ou WebP.');
-    if (input.photo.buffer.length > PHOTO_MAX_BYTES) throw new ValidationError('Foto acima de 5 MB.');
-    const sha256 = createHash('sha256').update(input.photo.buffer).digest('hex');
-    const key = `${NOTARA_PREFIX}artists/v1/${sha256}.${img.ext}`;
-    const up = await putObject(key, input.photo.buffer, {
-      contentType: img.mime,
-      metadata: { sha256 },
-      prefix: NOTARA_PREFIX,
-    });
-    photo = { key, url: up.url, sha256, mime: img.mime };
-  }
+  const photo = input.photo ? await uploadPhoto(input.photo.buffer) : null;
 
   const r = await pool.query(
     `INSERT INTO artists (name, slug, bio, country_code, image_key, image_url, image_sha256, image_mime)
@@ -66,20 +96,22 @@ export async function createArtist(input: NewArtist): Promise<{ id: string; slug
 
 export async function getArtistBySlug(slug: string) {
   return (await pool.query(
-    `SELECT id, name, slug, bio, country_code, image_key, image_mime FROM artists WHERE slug = $1`,
+    `SELECT id, name, slug, bio, country_code, image_key, image_mime, image_sha256 FROM artists WHERE slug = $1`,
     [slug],
   )).rows[0] as
-    | { id: string; name: string; slug: string; bio: string | null; country_code: string | null; image_key: string | null; image_mime: string | null }
+    | { id: string; name: string; slug: string; bio: string | null; country_code: string | null; image_key: string | null; image_mime: string | null; image_sha256: string | null }
     | undefined;
 }
 
+export interface ArtistListItem { name: string; slug: string; country_code: string | null; has_photo: boolean; photo_v: string | null; songs: number }
+
 export async function listArtists() {
   return (await pool.query(
-    `SELECT ar.name, ar.slug, ar.country_code, ar.image_key IS NOT NULL has_photo,
+    `SELECT ar.name, ar.slug, ar.country_code, ar.image_key IS NOT NULL has_photo, left(ar.image_sha256, 10) photo_v,
             count(DISTINCT s.id)::int songs
        FROM artists ar LEFT JOIN songs s ON s.primary_artist_id = ar.id
       GROUP BY ar.id ORDER BY ar.name`,
-  )).rows as { name: string; slug: string; country_code: string | null; has_photo: boolean; songs: number }[];
+  )).rows as ArtistListItem[];
 }
 
 /** Discografia: álbuns → músicas (com id para carregar a letra). */

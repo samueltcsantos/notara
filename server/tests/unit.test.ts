@@ -27,3 +27,34 @@ test('letra: texto sem tempos e LRC sincronizado', () => {
   assert.equal(lrcTextOf({ plain: 'só texto', synced: null }), null);
   assert.equal(plainTextOf({ plain: 'a', synced: '[00:01] b' }), 'a');
 });
+
+import { validateSignup, SignupError } from '../src/services/auth.ts';
+import { fillNav } from '../src/views/layout.ts';
+import { firstLetter } from '../src/views/catalog.ts';
+
+test('cadastro: valida nome, e-mail, tamanho e confirmação da senha', () => {
+  const ok = validateSignup({ name: '  Ana ', email: ' Ana@Ex.com ', password: '12345678', confirm: '12345678' });
+  assert.deepEqual(ok, { name: 'Ana', email: 'ana@ex.com', password: '12345678' });
+  const bad = (o: Partial<{ name: string; email: string; password: string; confirm: string }>) =>
+    assert.throws(() => validateSignup({ name: 'Ana', email: 'a@b.com', password: '12345678', confirm: '12345678', ...o }), SignupError);
+  bad({ name: 'A' });
+  bad({ email: 'sem-arroba' });
+  bad({ password: '1234567', confirm: '1234567' });
+  bad({ confirm: '87654321' });
+});
+
+test('layout: trecho de admin só aparece para administrador', () => {
+  const html = '<!--NAV--><!--ACCT:conta--><!--ADMINONLY--><a>Editar</a><!--/ADMINONLY-->';
+  assert.ok(!fillNav(html, null).includes('Editar'));
+  assert.ok(!fillNav(html, { name: 'u', isAdmin: false }).includes('Editar'));
+  assert.ok(fillNav(html, { name: 'a', isAdmin: true }).includes('Editar'));
+  assert.ok(fillNav(html, null).includes('href="/entrar"'));
+  assert.ok(fillNav(html, { name: 'u', isAdmin: false }).includes('href="/conta" aria-current="page"'));
+});
+
+test('artistas: inicial ignora artigo e acento', () => {
+  assert.equal(firstLetter('The Beatles'), 'B');
+  assert.equal(firstLetter('Os Paralamas do Sucesso'), 'P');
+  assert.equal(firstLetter('Élis Regina'), 'E');
+  assert.equal(firstLetter('2Pac'), '#');
+});
