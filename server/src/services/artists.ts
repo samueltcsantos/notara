@@ -1,0 +1,109 @@
+import { createHash } from 'node:crypto';
+import { pool } from '../db/pool.ts';
+import { slugify } from '../slug.ts';
+import { getObjectBuffer, putObject, NOTARA_PREFIX } from '../storage/spaces.ts';
+
+export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+export interface NewArtist {
+  name: string;
+  bio?: string | null;
+  countryCode?: string | null;
+  photo?: { buffer: Buffer } | null;
+}
+
+export class ValidationError extends Error {}
+export class ConflictError extends Error {}
+
+/** Detecta o tipo real pelo conteúdo (magic bytes). Nunca confiar no nome/MIME enviado. */
+export function sniffImage(buf: Buffer): { mime: string; ext: 'jpg' | 'png' | 'webp' } | null {
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { mime: 'image/jpeg', ext: 'jpg' };
+  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { mime: 'image/png', ext: 'png' };
+  if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return { mime: 'image/webp', ext: 'webp' };
+  return null;
+}
+
+function cleanText(v: unknown, max: number): string | null {
+  if (typeof v !== 'string') return null;
+  const t = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
+  return t ? t.slice(0, max) : null;
+}
+
+/** Cadastra um artista (com foto e bibliografia opcionais). Sem colisão silenciosa de slug. */
+export async function createArtist(input: NewArtist): Promise<{ id: string; slug: string }> {
+  const name = cleanText(input.name, 120);
+  if (!name) throw new ValidationError('Informe o nome do artista.');
+  const bio = cleanText(input.bio ?? null, 4000);
+  const country = cleanText(input.countryCode ?? null, 2)?.toUpperCase() ?? null;
+  if (country && !/^[A-Z]{2}$/.test(country)) throw new ValidationError('Código de país deve ter 2 letras (ex.: BR).');
+
+  const slug = slugify(name);
+  const exists = await pool.query('SELECT 1 FROM artists WHERE slug = $1', [slug]);
+  if (exists.rowCount) throw new ConflictError(`Já existe um artista com o slug "${slug}".`);
+
+  let photo: { key: string; url: string; sha256: string; mime: string } | null = null;
+  if (input.photo) {
+    const img = sniffImage(input.photo.buffer);
+    if (!img) throw new ValidationError('Foto inválida: envie JPEG, PNG ou WebP.');
+    if (input.photo.buffer.length > PHOTO_MAX_BYTES) throw new ValidationError('Foto acima de 5 MB.');
+    const sha256 = createHash('sha256').update(input.photo.buffer).digest('hex');
+    const key = `${NOTARA_PREFIX}artists/v1/${sha256}.${img.ext}`;
+    const up = await putObject(key, input.photo.buffer, {
+      contentType: img.mime,
+      metadata: { sha256 },
+      prefix: NOTARA_PREFIX,
+    });
+    photo = { key, url: up.url, sha256, mime: img.mime };
+  }
+
+  const r = await pool.query(
+    `INSERT INTO artists (name, slug, bio, country_code, image_key, image_url, image_sha256, image_mime)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    [name, slug, bio, country, photo?.key ?? null, photo?.url ?? null, photo?.sha256 ?? null, photo?.mime ?? null],
+  );
+  return { id: r.rows[0].id, slug };
+}
+
+export async function getArtistBySlug(slug: string) {
+  return (await pool.query(
+    `SELECT id, name, slug, bio, country_code, image_key, image_mime FROM artists WHERE slug = $1`,
+    [slug],
+  )).rows[0] as
+    | { id: string; name: string; slug: string; bio: string | null; country_code: string | null; image_key: string | null; image_mime: string | null }
+    | undefined;
+}
+
+export async function listArtists() {
+  return (await pool.query(
+    `SELECT ar.name, ar.slug, ar.country_code, ar.image_key IS NOT NULL has_photo,
+            count(DISTINCT s.id)::int songs
+       FROM artists ar LEFT JOIN songs s ON s.primary_artist_id = ar.id
+      GROUP BY ar.id ORDER BY ar.name`,
+  )).rows as { name: string; slug: string; country_code: string | null; has_photo: boolean; songs: number }[];
+}
+
+/** Discografia: álbuns → músicas (com id para carregar a letra). */
+export async function getDiscography(artistId: string) {
+  const r = await pool.query(
+    `SELECT al.id album_id, al.title album, al.slug album_slug, al.album_type,
+            s.id song_id, s.title, s.slug, s.duration_seconds, at.track_number,
+            EXISTS (SELECT 1 FROM lyrics l WHERE l.song_id = s.id) has_lyrics
+       FROM albums al
+       JOIN album_tracks at ON at.album_id = al.id
+       JOIN songs s ON s.id = at.song_id
+      WHERE al.artist_id = $1
+      ORDER BY al.title, at.disc_number, at.track_number`,
+    [artistId],
+  );
+  const albums = new Map<string, { id: string; title: string; slug: string; type: string; tracks: typeof r.rows }>();
+  for (const row of r.rows) {
+    if (!albums.has(row.album_id)) albums.set(row.album_id, { id: row.album_id, title: row.album, slug: row.album_slug, type: row.album_type, tracks: [] });
+    albums.get(row.album_id)!.tracks.push(row);
+  }
+  return [...albums.values()];
+}
+
+/** Bytes da foto (proxy: o bucket é privado). */
+export async function getArtistPhoto(image_key: string): Promise<Buffer> {
+  return getObjectBuffer(image_key);
+}

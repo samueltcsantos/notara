@@ -1,12 +1,42 @@
 export const esc = (s: unknown): string =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-export function page(title: string, body: string, q = ''): string {
+export const fmtDur = (s: number | null | undefined): string =>
+  s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '';
+
+export const initials = (name: string): string =>
+  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
+
+// Script de tema roda antes do primeiro paint (arquivo externo: CSP sem inline).
+export function page(title: string, body: string, opts: { q?: string; description?: string; admin?: boolean } = {}): string {
+  const desc = opts.description ? `<meta name="description" content="${esc(opts.description)}">` : '';
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · Notara</title><link rel="stylesheet" href="/style.css"></head><body>
-<header><a class="logo" href="/">Notara</a>
-<form action="/busca" role="search"><input name="q" value="${esc(q)}" placeholder="Artista, álbum ou música" aria-label="Buscar" type="search"></form></header>
-<main>${body}</main><footer>Notara · primeira versão</footer></body></html>`;
+<title>${esc(title)} · Notara</title>${desc}
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme-init.js"></script>
+</head><body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="topbar">
+  <a class="logo" href="/" aria-label="Notara, início">Notara</a>
+  <form class="search" action="/busca" role="search">
+    <label class="sr-only" for="q">Buscar</label>
+    <input id="q" name="q" value="${esc(opts.q ?? '')}" placeholder="Artista, álbum ou música" type="search" autocomplete="off">
+  </form>
+  <nav class="top-actions" aria-label="Preferências">
+    <button type="button" class="icon-btn" data-theme-toggle aria-label="Alternar tema claro e escuro">
+      <span aria-hidden="true">◐</span>
+    </button>
+    ${opts.admin ? '<a class="pill" href="/admin">Admin</a>' : ''}
+  </nav>
+</header>
+<main id="conteudo" class="container">${body}</main>
+<footer class="footer">Notara · catálogo em construção · letras sem licença confirmada não são publicadas</footer>
+<script src="/app.js" defer></script>
+</body></html>`;
 }
-export const fmtDur = (s: number | null): string => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '');
+
+export function notFound(what = 'Página'): string {
+  return page('Não encontrado', `<section class="empty"><h1>${esc(what)} não encontrada</h1><p><a href="/">Voltar ao início</a></p></section>`);
+}

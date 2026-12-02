@@ -1,102 +1,170 @@
 import express from 'express';
+import multer from 'multer';
 import { join } from 'node:path';
 import { pool } from './db/pool.ts';
-import { esc, fmtDur, page } from './views/layout.ts';
+import { ensureAdminUser, authenticateAdmin } from './services/auth.ts';
+import {
+  createArtist, getArtistBySlug, listArtists, getDiscography, getArtistPhoto,
+  ValidationError, ConflictError, PHOTO_MAX_BYTES,
+} from './services/artists.ts';
+import { getSongLyrics, plainTextOf, lrcTextOf, downloadName } from './services/lyrics.ts';
+import { artistPage, songPage, homePage, searchPage } from './views/catalog.ts';
+import { adminPage } from './views/admin.ts';
+import { notFound, page } from './views/layout.ts';
 
 const app = express();
 app.disable('x-powered-by');
-app.use(express.static(join(import.meta.dirname, '..', 'public')));
-const SHOW_DRAFT = process.env.SHOW_DRAFT === 'true';
-const wrap = (fn: express.RequestHandler): express.RequestHandler => (req, res, next) => {
-  Promise.resolve(fn(req, res, next)).catch(next);
-};
-const notFound = (res: express.Response) => res.status(404).send(page('Não encontrado', '<h1>Não encontrado</h1>'));
-const NORM = (c: string) => `immutable_unaccent(lower(${c}))`;
+app.use((_req, res, next) => {
+  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+app.use(express.static(join(import.meta.dirname, '..', 'public'), { maxAge: '1h' }));
+
+const wrap = (fn: express.RequestHandler): express.RequestHandler => (req, res, next) => { Promise.resolve(fn(req, res, next)).catch(next); };
+const SHOW_DRAFT = () => process.env.SHOW_DRAFT === 'true';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function search(q: string) {
   const p = [`%${q.trim().toLowerCase()}%`];
+  const N = (c: string) => `immutable_unaccent(lower(${c}))`;
   const [artists, albums, songs] = await Promise.all([
-    pool.query(`SELECT name, slug FROM artists WHERE ${NORM('name')} LIKE immutable_unaccent($1) ORDER BY name LIMIT 20`, p),
+    pool.query(`SELECT name, slug FROM artists WHERE ${N('name')} LIKE immutable_unaccent($1) ORDER BY name LIMIT 20`, p),
     pool.query(`SELECT al.title, al.slug, ar.name artist, ar.slug artist_slug FROM albums al JOIN artists ar ON ar.id=al.artist_id
-                WHERE ${NORM('al.title')} LIKE immutable_unaccent($1) ORDER BY al.title LIMIT 20`, p),
+                WHERE ${N('al.title')} LIKE immutable_unaccent($1) ORDER BY al.title LIMIT 20`, p),
     pool.query(`SELECT s.title, s.slug, ar.name artist, ar.slug artist_slug FROM songs s JOIN artists ar ON ar.id=s.primary_artist_id
-                WHERE ${NORM('s.title')} LIKE immutable_unaccent($1) ORDER BY s.title LIMIT 30`, p),
+                WHERE ${N('s.title')} LIKE immutable_unaccent($1) ORDER BY s.title LIMIT 30`, p),
   ]);
   return { artists: artists.rows, albums: albums.rows, songs: songs.rows };
 }
 
-app.get('/', wrap(async (_req, res) => {
-  const r = await pool.query(`SELECT ar.name, ar.slug, count(DISTINCT s.id)::int songs FROM artists ar
-    LEFT JOIN songs s ON s.primary_artist_id = ar.id GROUP BY ar.id ORDER BY ar.name`);
-  const items = r.rows.map((a) => `<li><a href="/artista/${esc(a.slug)}">${esc(a.name)}</a> <small>${a.songs} músicas</small></li>`).join('');
-  res.send(page('Letras de músicas', `<h1>Artistas</h1><ul class="grid">${items}</ul>`));
-}));
+// ---------- Público ----------
+app.get('/', wrap(async (_req, res) => res.send(homePage(await listArtists()))));
 
 app.get('/busca', wrap(async (req, res) => {
   const q = String(req.query.q ?? '').trim();
-  let body = '<h1>Busca</h1>';
-  if (q.length >= 2) {
-    const r = await search(q);
-    const sec = (t: string, li: string[]) => (li.length ? `<h2>${t}</h2><ul class="list">${li.join('')}</ul>` : '');
-    body += sec('Artistas', r.artists.map((a) => `<li><a href="/artista/${esc(a.slug)}">${esc(a.name)}</a></li>`));
-    body += sec('Álbuns', r.albums.map((a) => `<li><a href="/album/${esc(a.artist_slug)}/${esc(a.slug)}">${esc(a.title)}</a> <small>${esc(a.artist)}</small></li>`));
-    body += sec('Músicas', r.songs.map((s) => `<li><a href="/musica/${esc(s.artist_slug)}/${esc(s.slug)}">${esc(s.title)}</a> <small>${esc(s.artist)}</small></li>`));
-    if (!r.artists.length && !r.albums.length && !r.songs.length) body += '<p>Nada encontrado.</p>';
-  } else body += '<p>Digite ao menos 2 letras.</p>';
-  res.send(page('Busca', body, q));
+  res.send(searchPage(q, q.length >= 2 ? await search(q) : { artists: [], albums: [], songs: [] }));
 }));
 
 app.get('/artista/:slug', wrap(async (req, res) => {
-  const a = (await pool.query('SELECT id, name FROM artists WHERE slug=$1', [req.params.slug])).rows[0];
-  if (!a) return notFound(res);
-  const t = await pool.query(`SELECT al.id album_id, al.title album, al.slug album_slug, s.title, s.slug, s.duration_seconds, at.track_number
-    FROM albums al JOIN album_tracks at ON at.album_id=al.id JOIN songs s ON s.id=at.song_id
-    WHERE al.artist_id=$1 ORDER BY al.title, at.disc_number, at.track_number`, [a.id]);
-  const byAlbum = new Map<string, { title: string; slug: string; tracks: typeof t.rows }>();
-  for (const r of t.rows) {
-    if (!byAlbum.has(r.album_id)) byAlbum.set(r.album_id, { title: r.album, slug: r.album_slug, tracks: [] });
-    byAlbum.get(r.album_id)!.tracks.push(r);
-  }
-  const body = `<h1>${esc(a.name)}</h1>` + [...byAlbum.values()].map((al) =>
-    `<section><h2><a href="/album/${esc(req.params.slug)}/${esc(al.slug)}">${esc(al.title)}</a></h2><ol class="tracks">` +
-    al.tracks.map((s) => `<li><a href="/musica/${esc(req.params.slug)}/${esc(s.slug)}">${esc(s.title)}</a><small>${fmtDur(s.duration_seconds)}</small></li>`).join('') +
-    '</ol></section>').join('');
-  res.send(page(a.name, body));
+  const a = await getArtistBySlug(String(req.params.slug));
+  if (!a) return res.status(404).send(notFound('Artista'));
+  res.send(artistPage(a, await getDiscography(a.id)));
 }));
 
 app.get('/album/:artist/:album', wrap(async (req, res) => {
-  const al = (await pool.query(`SELECT al.id, al.title, ar.name artist FROM albums al JOIN artists ar ON ar.id=al.artist_id
-    WHERE ar.slug=$1 AND al.slug=$2`, [req.params.artist, req.params.album])).rows[0];
-  if (!al) return notFound(res);
-  const t = await pool.query(`SELECT s.title, s.slug, s.duration_seconds, at.track_number FROM album_tracks at
-    JOIN songs s ON s.id=at.song_id WHERE at.album_id=$1 ORDER BY at.disc_number, at.track_number`, [al.id]);
-  res.send(page(al.title, `<h1>${esc(al.title)}</h1><p><a href="/artista/${esc(req.params.artist)}">${esc(al.artist)}</a></p><ol class="tracks">` +
-    t.rows.map((s) => `<li><a href="/musica/${esc(req.params.artist)}/${esc(s.slug)}">${esc(s.title)}</a><small>${fmtDur(s.duration_seconds)}</small></li>`).join('') + '</ol>'));
+  const a = await getArtistBySlug(String(req.params.artist));
+  if (!a) return res.status(404).send(notFound('Álbum'));
+  const al = (await getDiscography(a.id)).find((x) => x.slug === req.params.album);
+  if (!al) return res.status(404).send(notFound('Álbum'));
+  res.send(artistPage(a, [al]));
 }));
 
 app.get('/musica/:artist/:song', wrap(async (req, res) => {
-  const s = (await pool.query(`SELECT s.id, s.title, ar.name artist FROM songs s JOIN artists ar ON ar.id=s.primary_artist_id
-    WHERE ar.slug=$1 AND s.slug=$2`, [req.params.artist, req.params.song])).rows[0];
-  if (!s) return notFound(res);
-  const alb = (await pool.query('SELECT al.title, al.slug FROM album_tracks at JOIN albums al ON al.id=at.album_id WHERE at.song_id=$1 LIMIT 1', [s.id])).rows[0];
-  const ly = (await pool.query(`SELECT plain_text, synced_text FROM lyrics WHERE song_id=$1 ${SHOW_DRAFT ? '' : "AND editorial_status='published'"}
-    ORDER BY version_number DESC LIMIT 1`, [s.id])).rows[0];
-  let text = ly?.plain_text as string | undefined;
-  if (!text && ly?.synced_text) text = String(ly.synced_text).replace(/^\[[^\]]*\]\s?/gm, '');
-  const body = `<h1>${esc(s.title)}</h1><p><a href="/artista/${esc(req.params.artist)}">${esc(s.artist)}</a>` +
-    (alb ? ` · <a href="/album/${esc(req.params.artist)}/${esc(alb.slug)}">${esc(alb.title)}</a>` : '') + '</p>' +
-    (text ? `<pre class="lyrics">${esc(text)}</pre>` : '<p>Letra ainda não disponível.</p>');
-  res.send(page(`${s.title} — ${s.artist}`, body));
+  const r = await pool.query(
+    `SELECT s.id, s.title, s.slug, ar.name artist_name, ar.slug artist_slug FROM songs s
+       JOIN artists ar ON ar.id = s.primary_artist_id WHERE ar.slug = $1 AND s.slug = $2`,
+    [req.params.artist, req.params.song],
+  );
+  const s = r.rows[0];
+  if (!s) return res.status(404).send(notFound('Música'));
+  const alb = (await pool.query(
+    'SELECT al.title, al.slug FROM album_tracks at JOIN albums al ON al.id = at.album_id WHERE at.song_id = $1 LIMIT 1', [s.id])).rows[0];
+  const ly = await getSongLyrics(s.id);
+  res.send(songPage(s.artist_slug, s.artist_name, { id: s.id, title: s.title, slug: s.slug }, alb ?? null, ly?.content ?? null));
 }));
+
+// Foto: proxy (bucket privado). Cache curto e imutável: o nome do objeto é o sha256.
+app.get('/media/artistas/:slug/foto', wrap(async (req, res) => {
+  const a = await getArtistBySlug(String(req.params.slug));
+  if (!a?.image_key || !a.image_mime) return res.status(404).end();
+  res.type(a.image_mime).set('Cache-Control', 'public, max-age=86400').send(await getArtistPhoto(a.image_key));
+}));
+
+// Letra para o painel (JSON), mesmo gate de rascunho da página.
+app.get('/api/v1/songs/:id/lyrics', wrap(async (req, res) => {
+  if (!UUID.test(req.params.id)) return res.status(400).json({ error: 'id inválido' });
+  const ly = await getSongLyrics(req.params.id);
+  if (!ly) return res.status(404).json({ error: 'letra indisponível' });
+  res.set('Cache-Control', 'private, max-age=300').json({
+    songId: ly.songId, plain: plainTextOf(ly.content), synced: lrcTextOf(ly.content),
+  });
+}));
+
+// Download: .txt (texto) ou .lrc (sincronizada). Quando não há LRC, responde 404 em vez de inventar tempos.
+app.get(/^\/download\/letra\/([0-9a-f-]{36})\.(txt|lrc)$/i, wrap(async (req, res) => {
+  const id = req.params[0]!;
+  const ext = req.params[1]!.toLowerCase() as 'txt' | 'lrc';
+  if (!UUID.test(id)) return res.status(400).end();
+  const ly = await getSongLyrics(id);
+  if (!ly) return res.status(404).end();
+  const text = ext === 'lrc' ? lrcTextOf(ly.content) : plainTextOf(ly.content);
+  if (!text) return res.status(404).type('text').send('Esta letra não tem versão ' + ext.toUpperCase() + '.');
+  res.attachment(downloadName(ly.artistName, ly.songTitle, ext));
+  res.set('Content-Type', 'text/plain; charset=utf-8').send(text + '\n');
+}));
+
+app.get('/health', wrap(async (_req, res) => { await pool.query('SELECT 1'); res.json({ ok: true }); }));
 
 app.get('/api/v1/search', wrap(async (req, res) => {
   const q = String(req.query.q ?? '').trim();
   res.json(q.length >= 2 ? await search(q) : { artists: [], albums: [], songs: [] });
 }));
-app.get('/health', wrap(async (_req, res) => { await pool.query('SELECT 1'); res.json({ ok: true }); }));
+
+// ---------- Admin (Basic Auth com o usuário admin do banco) ----------
+function requireAdmin(): express.RequestHandler {
+  return wrap(async (req, res, next) => {
+    const h = req.headers.authorization ?? '';
+    const [scheme, b64] = h.split(' ');
+    if (scheme === 'Basic' && b64) {
+      const decoded = Buffer.from(b64, 'base64').toString('utf8');
+      const i = decoded.indexOf(':');
+      const ok = i > 0 && await authenticateAdmin(decoded.slice(0, i), decoded.slice(i + 1));
+      if (ok) return next();
+    }
+    res.set('WWW-Authenticate', 'Basic realm="Notara admin", charset="UTF-8"').status(401).send(page('Acesso restrito', '<section class="empty"><h1>Acesso restrito</h1><p>Entre com o e-mail e a senha de administrador.</p></section>'));
+  });
+}
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: PHOTO_MAX_BYTES, files: 1 } });
+
+app.get('/admin', requireAdmin(), wrap(async (req, res) => {
+  const flash = req.query.ok ? { type: 'ok' as const, text: `Artista “${String(req.query.ok)}” cadastrado.` }
+    : req.query.erro ? { type: 'erro' as const, text: String(req.query.erro) } : undefined;
+  res.send(adminPage(await listArtists(), flash));
+}));
+
+app.post('/admin/artistas', requireAdmin(), upload.single('foto'), wrap(async (req, res) => {
+  const body = req.body as Record<string, string | undefined>;
+  try {
+    const r = await createArtist({
+      name: body.name ?? '',
+      bio: body.bio ?? null,
+      countryCode: body.country_code ?? null,
+      photo: req.file ? { buffer: req.file.buffer } : null,
+    });
+    return res.redirect(303, `/admin?ok=${encodeURIComponent(r.slug)}`);
+  } catch (e) {
+    if (e instanceof ValidationError || e instanceof ConflictError) {
+      return res.redirect(303, `/admin?erro=${encodeURIComponent(e.message)}`);
+    }
+    throw e;
+  }
+}));
+
+// Multer: erro de tamanho/arquivo vira resposta amigável.
+app.use((err: Error & { code?: string }, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err.code === 'LIMIT_FILE_SIZE') return res.redirect(303, `/admin?erro=${encodeURIComponent('Foto acima de 5 MB.')}`);
+  next(err);
+});
 
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error(err); res.status(500).send(page('Erro', '<h1>Erro interno</h1>'));
+  console.error('[erro]', err.name); // sem stack/detalhes ao cliente
+  res.status(500).send(page('Erro', '<section class="empty"><h1>Erro interno</h1><p><a href="/">Voltar ao início</a></p></section>'));
 });
+
+// ---------- Boot ----------
 const port = Number(process.env.PORT ?? 3000);
+await ensureAdminUser();
 app.listen(port, () => console.log(`Notara em http://localhost:${port}`));
