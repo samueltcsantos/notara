@@ -1,6 +1,8 @@
 import { artistAvatar, count, esc, flashHtml, page } from './layout.ts';
 import { t } from '../i18n/index.ts';
 import type { ArtistListItem } from '../services/artists.ts';
+import { ALBUM_TYPES } from '../services/artists.ts';
+import { albumCover, albumType } from './catalog.ts';
 
 type Flash = { type: 'ok' | 'erro'; text: string };
 
@@ -84,6 +86,43 @@ ${flashHtml(flash)}
   ${artistFields(a)}
   <div class="form-actions">
     <a class="btn btn-ghost" href="/admin">${esc(t('edit.cancel'))}</a>
+    <button type="submit" class="btn">${esc(t('edit.save'))}</button>
+  </div>
+</form>`, { active: 'admin' });
+}
+
+export function editAlbumPage(
+  a: { name: string; slug: string },
+  al: { id: string; title: string; slug: string; type: string; cover_key: string | null; cover_sha256: string | null; track_count: number },
+  flash?: Flash,
+): string {
+  const hasCover = !!al.cover_key;
+  const albumUrl = `/album/${esc(a.slug)}/${esc(al.slug)}`;
+  const opts = ALBUM_TYPES.map((ty) => `<option value="${ty}"${al.type === ty ? ' selected' : ''}>${esc(ty === 'unknown' ? t('albumEdit.typeUnknown') : albumType(ty) ?? ty)}</option>`).join('');
+  return page(t('edit.title', { name: al.title }), `
+<nav class="crumbs" aria-label="${esc(t('crumbs'))}"><a href="/artista/${esc(a.slug)}">${esc(a.name)}</a> <span aria-hidden="true">›</span> <a href="${albumUrl}">${esc(al.title)}</a></nav>
+<header class="page-head"><p class="eyebrow">${esc(t('albumEdit.eyebrow'))}</p><h1>${esc(al.title)}</h1>
+  <p class="page-sub">${count('count.songs', al.track_count)} · ${esc(t('albumEdit.slugNote', { path: `/album/${a.slug}/${al.slug}` }))}</p></header>
+${flashHtml(flash)}
+<form class="form form-box" action="/admin/album/${esc(a.slug)}/${esc(al.slug)}/editar" method="post" enctype="multipart/form-data">
+  <div class="photo-edit">
+    ${albumCover(al, 'cover-md', 120)}
+    <div class="field">
+      <label for="capa">${esc(t(hasCover ? 'albumEdit.changeCover' : 'albumEdit.sendCover'))} <span class="hint">${esc(t('admin.photoHint'))}</span></label>
+      <input id="capa" name="capa" type="file" accept="image/jpeg,image/png,image/webp">
+      ${hasCover ? `<label class="check"><input type="checkbox" name="remove_cover" value="1"> ${esc(t('albumEdit.removeCover'))}</label>` : ''}
+    </div>
+  </div>
+  <div class="field">
+    <label for="title">${esc(t('field.title'))} <span class="req" aria-hidden="true">*</span></label>
+    <input id="title" name="title" required maxlength="200" autocomplete="off" value="${esc(al.title)}">
+  </div>
+  <div class="field">
+    <label for="album_type">${esc(t('albumEdit.type'))}</label>
+    <select id="album_type" name="album_type">${opts}</select>
+  </div>
+  <div class="form-actions">
+    <a class="btn btn-ghost" href="${albumUrl}">${esc(t('edit.cancel'))}</a>
     <button type="submit" class="btn">${esc(t('edit.save'))}</button>
   </div>
 </form>`, { active: 'admin' });

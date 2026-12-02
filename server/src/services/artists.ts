@@ -30,12 +30,12 @@ function cleanText(v: unknown, max: number): string | null {
   return t ? t.slice(0, max) : null;
 }
 
-async function uploadPhoto(buffer: Buffer): Promise<{ key: string; url: string; sha256: string; mime: string }> {
+async function uploadPhoto(buffer: Buffer, folder: 'artists' | 'albums' = 'artists'): Promise<{ key: string; url: string; sha256: string; mime: string }> {
   const img = sniffImage(buffer);
   if (!img) throw new ValidationError('err.photoInvalid');
   if (buffer.length > PHOTO_MAX_BYTES) throw new ValidationError('err.photoTooBig');
   const sha256 = createHash('sha256').update(buffer).digest('hex');
-  const key = `${NOTARA_PREFIX}artists/v1/${sha256}.${img.ext}`;
+  const key = `${NOTARA_PREFIX}${folder}/v1/${sha256}.${img.ext}`;
   const up = await putObject(key, buffer, { contentType: img.mime, metadata: { sha256 }, prefix: NOTARA_PREFIX });
   return { key, url: up.url, sha256, mime: img.mime };
 }
@@ -161,25 +161,94 @@ export async function listArtists() {
   )).rows as ArtistListItem[];
 }
 
-/** Discografia: álbuns → músicas (com id para carregar a letra). */
-export async function getDiscography(artistId: string) {
+export const ALBUMS_PER_PAGE = 10;
+/** Faixas mostradas por álbum na página do artista; o resto fica na página do álbum. */
+export const TRACKS_PREVIEW = 10;
+
+export interface TrackRow { song_id: string; title: string; slug: string; duration_seconds: number | null; track_number: number; has_lyrics: boolean }
+export interface AlbumRow {
+  id: string; title: string; slug: string; type: string;
+  cover_key: string | null; cover_sha256: string | null; track_count: number; tracks: TrackRow[];
+}
+export interface AlbumPage { albums: AlbumRow[]; totalAlbums: number; totalSongs: number; page: number; pages: number }
+
+const ALBUM_COLS = `al.id, al.title, al.slug, al.album_type::text AS type, al.cover_key, al.cover_sha256`;
+
+async function tracksOf(albumIds: string[], perAlbum: number | null): Promise<Map<string, TrackRow[]>> {
+  const out = new Map<string, TrackRow[]>(albumIds.map((id) => [id, []]));
+  if (!albumIds.length) return out;
   const r = await pool.query(
-    `SELECT al.id album_id, al.title album, al.slug album_slug, al.album_type,
-            s.id song_id, s.title, s.slug, s.duration_seconds, at.track_number,
-            EXISTS (SELECT 1 FROM lyrics l WHERE l.song_id = s.id) has_lyrics
-       FROM albums al
-       JOIN album_tracks at ON at.album_id = al.id
-       JOIN songs s ON s.id = at.song_id
-      WHERE al.artist_id = $1
-      ORDER BY al.title, at.disc_number, at.track_number`,
-    [artistId],
+    `SELECT * FROM (
+       SELECT at.album_id, s.id song_id, s.title, s.slug, s.duration_seconds, at.track_number,
+              EXISTS (SELECT 1 FROM lyrics l WHERE l.song_id = s.id) has_lyrics,
+              row_number() OVER (PARTITION BY at.album_id ORDER BY at.disc_number, at.track_number) rn
+         FROM album_tracks at JOIN songs s ON s.id = at.song_id
+        WHERE at.album_id = ANY($1::uuid[])) x
+      WHERE $2::int IS NULL OR rn <= $2
+      ORDER BY rn`,
+    [albumIds, perAlbum],
   );
-  const albums = new Map<string, { id: string; title: string; slug: string; type: string; tracks: typeof r.rows }>();
-  for (const row of r.rows) {
-    if (!albums.has(row.album_id)) albums.set(row.album_id, { id: row.album_id, title: row.album, slug: row.album_slug, type: row.album_type, tracks: [] });
-    albums.get(row.album_id)!.tracks.push(row);
+  for (const row of r.rows) out.get(row.album_id)?.push(row);
+  return out;
+}
+
+/**
+ * Discografia paginada: só os álbuns da página (mais faixas primeiro, depois título) e,
+ * de cada um, as primeiras TRACKS_PREVIEW faixas. Artista com 1.000+ músicas continua leve.
+ */
+export async function getAlbumsPage(artistId: string, page: number, perPage = ALBUMS_PER_PAGE): Promise<AlbumPage> {
+  const tot = (await pool.query(
+    `SELECT (SELECT count(*)::int FROM albums al WHERE al.artist_id = $1
+               AND EXISTS (SELECT 1 FROM album_tracks at WHERE at.album_id = al.id)) albums,
+            (SELECT count(DISTINCT at.song_id)::int FROM album_tracks at JOIN albums al ON al.id = at.album_id
+              WHERE al.artist_id = $1) songs`, [artistId])).rows[0];
+  const pages = Math.max(1, Math.ceil(tot.albums / perPage));
+  const p = Math.min(Math.max(1, Math.floor(page) || 1), pages);
+  const rows = (await pool.query(
+    `SELECT ${ALBUM_COLS}, c.n::int track_count
+       FROM albums al JOIN LATERAL (SELECT count(*) n FROM album_tracks at WHERE at.album_id = al.id) c ON c.n > 0
+      WHERE al.artist_id = $1
+      ORDER BY c.n DESC, lower(immutable_unaccent(al.title)), al.id
+      LIMIT $2 OFFSET $3`, [artistId, perPage, (p - 1) * perPage])).rows as Omit<AlbumRow, 'tracks'>[];
+  const tracks = await tracksOf(rows.map((r) => r.id), TRACKS_PREVIEW);
+  return { albums: rows.map((r) => ({ ...r, tracks: tracks.get(r.id)! })), totalAlbums: tot.albums, totalSongs: tot.songs, page: p, pages };
+}
+
+/** Um álbum com todas as faixas. */
+export async function getAlbum(artistId: string, slug: string): Promise<AlbumRow | undefined> {
+  const al = (await pool.query(
+    `SELECT ${ALBUM_COLS}, (SELECT count(*)::int FROM album_tracks at WHERE at.album_id = al.id) track_count
+       FROM albums al WHERE al.artist_id = $1 AND al.slug = $2`, [artistId, slug])).rows[0] as Omit<AlbumRow, 'tracks'> | undefined;
+  if (!al) return undefined;
+  return { ...al, tracks: (await tracksOf([al.id], null)).get(al.id)! };
+}
+
+export const ALBUM_TYPES = ['album', 'ep', 'single', 'compilation', 'live', 'soundtrack', 'unknown'] as const;
+
+export interface AlbumEdit { title: string; type?: string | null; cover?: { buffer: Buffer } | null; removeCover?: boolean }
+
+/** Edita um álbum (admin): título, tipo e capa. O slug NÃO muda (links continuam valendo). */
+export async function updateAlbum(albumId: string, input: AlbumEdit): Promise<void> {
+  const title = cleanText(input.title, 200);
+  if (!title) throw new ValidationError('err.albumTitle');
+  const type = input.type || 'unknown';
+  if (!(ALBUM_TYPES as readonly string[]).includes(type)) throw new ValidationError('err.albumType');
+  const cover = input.cover ? await uploadPhoto(input.cover.buffer, 'albums') : null;
+  const sets = ['title = $2', 'album_type = $3::album_type', 'updated_at = now()'];
+  const params: unknown[] = [albumId, title, type];
+  if (cover) {
+    params.push(cover.key, cover.url, cover.sha256, cover.mime);
+    sets.push('cover_key = $4', 'cover_url = $5', 'cover_sha256 = $6', 'cover_mime = $7');
+  } else if (input.removeCover) {
+    sets.push('cover_key = NULL', 'cover_url = NULL', 'cover_sha256 = NULL', 'cover_mime = NULL');
   }
-  return [...albums.values()];
+  const r = await pool.query(`UPDATE albums SET ${sets.join(', ')} WHERE id = $1`, params);
+  if (!r.rowCount) throw new ValidationError('err.albumNotFound');
+}
+
+export async function getAlbumCover(albumId: string): Promise<{ key: string; mime: string } | undefined> {
+  const r = (await pool.query('SELECT cover_key, cover_mime FROM albums WHERE id = $1', [albumId])).rows[0];
+  return r?.cover_key && r.cover_mime ? { key: r.cover_key, mime: r.cover_mime } : undefined;
 }
 
 /** Bytes da foto (proxy: o bucket é privado). */

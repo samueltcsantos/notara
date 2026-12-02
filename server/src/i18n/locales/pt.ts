@@ -191,6 +191,21 @@ export const pt = {
   'edit.cancel': 'Cancelar',
   'edit.save': 'Salvar alterações',
   'edit.saved': 'Alterações salvas.',
+  'artist.pageTitle': '{name} — página {n}',
+  'artist.albumsShowing': 'álbuns {from}–{to} de {total}',
+  'album.seeAll': 'Ver as {n} músicas do álbum',
+  'album.edit': 'Editar álbum',
+  'albumEdit.eyebrow': 'Editar álbum',
+  'albumEdit.slugNote': 'O endereço da página ({path}) não muda ao renomear.',
+  'albumEdit.sendCover': 'Enviar capa',
+  'albumEdit.changeCover': 'Trocar capa',
+  'albumEdit.removeCover': 'Remover capa atual',
+  'albumEdit.type': 'Tipo',
+  'albumEdit.typeUnknown': 'Não informado',
+  'field.title': 'Título',
+  'err.albumTitle': 'Informe o título do álbum.',
+  'err.albumType': 'Tipo de álbum inválido.',
+  'err.albumNotFound': 'Álbum não encontrado.',
 } as const;
 
 export type Key = keyof typeof pt;

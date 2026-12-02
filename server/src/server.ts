@@ -8,12 +8,13 @@ import {
   loginBlocked, recordLoginFailure, purgeExpiredSessions,
 } from './services/sessions.ts';
 import {
-  createArtist, updateArtist, getArtistBySlug, listArtists, listArtistsPage, getDiscography, getArtistPhoto,
+  createArtist, updateArtist, getArtistBySlug, listArtists, listArtistsPage, getArtistPhoto,
+  getAlbumsPage, getAlbum, updateAlbum, getAlbumCover,
   ValidationError, ConflictError, PHOTO_MAX_BYTES,
 } from './services/artists.ts';
 import { getSongLyrics, plainTextOf, lrcTextOf, downloadName } from './services/lyrics.ts';
 import { artistPage, albumPage, artistsPage, songPage, homePage, searchPage } from './views/catalog.ts';
-import { adminPage, editArtistPage } from './views/admin.ts';
+import { adminPage, editArtistPage, editAlbumPage } from './views/admin.ts';
 import { notFound, messagePage, fillNav } from './views/layout.ts';
 import {
   t, isKey, isLocale, runWithLocale, fromAcceptLanguage, DEFAULT_LOCALE, LOCALE_COOKIE, type Locale,
@@ -152,13 +153,18 @@ app.get('/busca', wrap(async (req, res) => {
 app.get('/artista/:slug', wrap(async (req, res) => {
   const a = await getArtistBySlug(String(req.params.slug));
   if (!a) return res.status(404).send(notFound('notfound.artist'));
-  res.send(artistPage(a, await getDiscography(a.id)));
+  const pagina = Number.parseInt(String(req.query.pagina ?? '1'), 10);
+  const d = await getAlbumsPage(a.id, Number.isFinite(pagina) ? pagina : 1);
+  if (Number.isFinite(pagina) && pagina > d.pages) {
+    return res.redirect(302, `/artista/${encodeURIComponent(a.slug)}${d.pages > 1 ? `?pagina=${d.pages}` : ''}`);
+  }
+  res.send(artistPage(a, d));
 }));
 
 app.get('/album/:artist/:album', wrap(async (req, res) => {
   const a = await getArtistBySlug(String(req.params.artist));
   if (!a) return res.status(404).send(notFound('notfound.artist'));
-  const al = (await getDiscography(a.id)).find((x) => x.slug === req.params.album);
+  const al = await getAlbum(a.id, String(req.params.album));
   if (!al) return res.status(404).send(notFound('notfound.album'));
   res.send(albumPage(a, al));
 }));
@@ -187,6 +193,13 @@ app.get('/media/artistas/:slug/foto', wrap(async (req, res) => {
   const a = await getArtistBySlug(String(req.params.slug));
   if (!a?.image_key || !a.image_mime) return res.status(404).end();
   res.type(a.image_mime).set('Cache-Control', 'public, max-age=86400').send(await getArtistPhoto(a.image_key));
+}));
+
+app.get('/media/albuns/:id/capa', wrap(async (req, res) => {
+  if (!UUID.test(String(req.params.id))) return res.status(404).end();
+  const c = await getAlbumCover(String(req.params.id));
+  if (!c) return res.status(404).end();
+  res.type(c.mime).set('Cache-Control', 'public, max-age=86400').send(await getArtistPhoto(c.key));
 }));
 
 // Letra para o painel (JSON), mesmo gate de rascunho da página.
@@ -350,6 +363,36 @@ app.post('/admin/artistas/:slug/editar', requireAdmin(), upload.single('foto'), 
       countryCode: body.country_code ?? null,
       photo: req.file && req.file.size > 0 ? { buffer: req.file.buffer } : null,
       removePhoto: body.remove_photo === '1',
+    });
+    return res.redirect(303, `${back}?ok=1`);
+  } catch (e) {
+    if (e instanceof ValidationError) return res.redirect(303, `${back}?erro=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+}));
+
+// Álbum: título, tipo e capa. O slug não muda.
+app.get('/admin/album/:artist/:album/editar', requireAdmin(), wrap(async (req, res) => {
+  const a = await getArtistBySlug(String(req.params.artist));
+  const al = a && await getAlbum(a.id, String(req.params.album));
+  if (!a || !al) return res.status(404).send(notFound('notfound.album'));
+  const flash = isKey(req.query.erro) ? { type: 'erro' as const, text: t(req.query.erro) }
+    : req.query.ok ? { type: 'ok' as const, text: t('edit.saved') } : undefined;
+  res.send(editAlbumPage(a, al, flash));
+}));
+
+app.post('/admin/album/:artist/:album/editar', requireAdmin(), upload.single('capa'), wrap(async (req, res) => {
+  const a = await getArtistBySlug(String(req.params.artist));
+  const al = a && await getAlbum(a.id, String(req.params.album));
+  if (!a || !al) return res.status(404).send(notFound('notfound.album'));
+  const body = req.body as Record<string, string | undefined>;
+  const back = `/admin/album/${encodeURIComponent(a.slug)}/${encodeURIComponent(al.slug)}/editar`;
+  try {
+    await updateAlbum(al.id, {
+      title: body.title ?? '',
+      type: body.album_type ?? null,
+      cover: req.file && req.file.size > 0 ? { buffer: req.file.buffer } : null,
+      removeCover: body.remove_cover === '1',
     });
     return res.redirect(303, `${back}?ok=1`);
   } catch (e) {

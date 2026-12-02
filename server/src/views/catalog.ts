@@ -2,11 +2,11 @@ import { artistAvatar, count, esc, fmtDur, page } from './layout.ts';
 import { t, type Key } from '../i18n/index.ts';
 import type { LyricsContent } from '../services/lyrics.ts';
 import { lrcTextOf, plainTextOf } from '../services/lyrics.ts';
-import type { ArtistListItem, ArtistPage } from '../services/artists.ts';
-import { ARTISTS_PER_PAGE } from '../services/artists.ts';
+import type { AlbumPage, AlbumRow, ArtistListItem, ArtistPage } from '../services/artists.ts';
+import { ALBUMS_PER_PAGE, ARTISTS_PER_PAGE } from '../services/artists.ts';
 
 const ALBUM_TYPES = ['album', 'ep', 'single', 'compilation', 'live', 'soundtrack'];
-const albumType = (type: string): string | null => (ALBUM_TYPES.includes(type) ? t(`album.type.${type}` as Key) : null);
+export const albumType = (type: string): string | null => (ALBUM_TYPES.includes(type) ? t(`album.type.${type}` as Key) : null);
 
 /** Painel de letra: abas Texto / LRC, copiar e baixar. Carregado sob demanda pelo app.js quando não vier preenchido. */
 export function lyricsPanel(songId: string, content: LyricsContent | null): string {
@@ -133,7 +133,17 @@ ${pagination(data.page, data.pages, (p) => qs({ pagina: p }))}`
 export interface ArtistView {
   name: string; slug: string; bio: string | null; country_code: string | null; image_key: string | null; image_sha256?: string | null;
 }
-export type Album = { id: string; title: string; slug: string; type: string; tracks: { song_id: string; title: string; slug: string; duration_seconds: number | null; track_number: number; has_lyrics: boolean }[] };
+export type Album = Pick<AlbumRow, 'id' | 'title' | 'slug' | 'type' | 'tracks'> & Partial<Pick<AlbumRow, 'cover_key' | 'cover_sha256' | 'track_count'>>;
+
+/** Capa do álbum (proxy /media/albuns/:id/capa) ou um quadrado com a inicial. */
+export function albumCover(al: { id: string; title: string; cover_key?: string | null; cover_sha256?: string | null }, cls: string, size: number, eager = false): string {
+  if (al.cover_key) {
+    const v = al.cover_sha256 ? `?v=${esc(al.cover_sha256.slice(0, 10))}` : '';
+    return `<img class="cover ${cls}" src="/media/albuns/${esc(al.id)}/capa${v}" alt="" width="${size}" height="${size}" ${eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+  }
+  const ini = al.title.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase() || '♪';
+  return `<span class="cover cover-fallback ${cls}" aria-hidden="true">${esc(ini)}</span>`;
+}
 
 function trackList(artistSlug: string, al: Album): string {
   return `<ol class="tracks">
@@ -153,15 +163,25 @@ function trackList(artistSlug: string, al: Album): string {
   </ol>`;
 }
 
+const albumHref = (artistSlug: string, al: { slug: string }) => `/album/${esc(artistSlug)}/${esc(al.slug)}`;
+const albumEditLink = (artistSlug: string, al: { slug: string }, cls = 'btn btn-ghost btn-sm') =>
+  `<!--ADMINONLY--><a class="${cls}" href="/admin/album/${esc(artistSlug)}/${esc(al.slug)}/editar">${esc(t('album.edit'))}</a><!--/ADMINONLY-->`;
+
 function albumBlock(artistSlug: string, al: Album): string {
+  const total = al.track_count ?? al.tracks.length;
+  const more = total > al.tracks.length
+    ? `<p class="album-more"><a class="link-more" href="${albumHref(artistSlug, al)}">${esc(t('album.seeAll', { n: total }))}</a></p>` : '';
   return `
     <article class="album" aria-labelledby="al-${esc(al.id)}">
       <header class="album-head">
-        <h2 id="al-${esc(al.id)}"><a href="/album/${esc(artistSlug)}/${esc(al.slug)}">${esc(al.title)}</a></h2>
-        ${albumType(al.type) ? `<span class="tag">${esc(albumType(al.type))}</span>` : ''}
-        <span class="muted">${count('count.songs', al.tracks.length)}</span>
+        <a class="album-cover-link" href="${albumHref(artistSlug, al)}" tabindex="-1" aria-hidden="true">${albumCover(al, 'cover-sm', 64)}</a>
+        <div class="album-head-text">
+          <h2 id="al-${esc(al.id)}"><a href="${albumHref(artistSlug, al)}">${esc(al.title)}</a></h2>
+          <p class="album-meta">${albumType(al.type) ? `<span class="tag">${esc(albumType(al.type))}</span>` : ''}<span class="muted">${count('count.songs', total)}</span>${albumEditLink(artistSlug, al)}</p>
+        </div>
       </header>
       ${trackList(artistSlug, al)}
+      ${more}
     </article>`;
 }
 
@@ -182,23 +202,32 @@ function artistHero(a: ArtistView, meta: string): string {
 </section>`;
 }
 
-export function artistPage(a: ArtistView, albums: Album[]): string {
-  const totalSongs = albums.reduce((n, al) => n + al.tracks.length, 0);
-  const body = `${artistHero(a, `${count('count.albums', albums.length)} · ${count('count.songs', totalSongs)}`)}
-<section class="discography" aria-label="${esc(t('artist.discography'))}">
-  ${albums.map((al) => albumBlock(a.slug, al)).join('') || `<section class="empty-state"><p>${esc(t('artist.noSongs'))}</p></section>`}
+export function artistPage(a: ArtistView, d: AlbumPage): string {
+  const href = (p: number) => `/artista/${esc(a.slug)}${p > 1 ? `?pagina=${p}` : ''}#discografia`;
+  const from = (d.page - 1) * ALBUMS_PER_PAGE + 1;
+  const to = from + d.albums.length - 1;
+  const body = `${artistHero(a, `${count('count.albums', d.totalAlbums)} · ${count('count.songs', d.totalSongs)}`)}
+<section class="discography" id="discografia" aria-label="${esc(t('artist.discography'))}">
+  ${d.pages > 1 ? `<h2 class="section-title">${esc(t('artist.discography'))} <small class="muted">${esc(t('artist.albumsShowing', { from, to, total: d.totalAlbums }))}</small></h2>` : ''}
+  ${d.albums.map((al) => albumBlock(a.slug, al)).join('') || `<section class="empty-state"><p>${esc(t('artist.noSongs'))}</p></section>`}
+  ${pagination(d.page, d.pages, href)}
 </section>`;
-  return page(a.name, body, { active: 'artistas', description: a.bio ? a.bio.slice(0, 155) : t('artist.description', { name: a.name }) });
+  const title = d.page > 1 ? t('artist.pageTitle', { name: a.name, n: d.page }) : a.name;
+  return page(title, body, { active: 'artistas', description: a.bio ? a.bio.slice(0, 155) : t('artist.description', { name: a.name }) });
 }
 
 export function albumPage(a: ArtistView, al: Album): string {
   const total = al.tracks.reduce((n, t) => n + (t.duration_seconds ?? 0), 0);
   const body = `
 <nav class="crumbs" aria-label="${esc(t('crumbs'))}"><a href="/artista/${esc(a.slug)}">${esc(a.name)}</a></nav>
-<header class="page-head">
-  <p class="eyebrow">${esc(albumType(al.type) ?? t('album.type.album'))}</p>
-  <h1>${esc(al.title)}</h1>
-  <p class="page-sub"><a href="/artista/${esc(a.slug)}">${esc(a.name)}</a> · ${count('count.songs', al.tracks.length)}${total ? ` · ${esc(t('count.minutes', { n: Math.round(total / 60) }))}` : ''}</p>
+<header class="album-hero">
+  ${albumCover(al, 'cover-lg', 220, true)}
+  <div class="album-hero-info">
+    <p class="eyebrow">${esc(albumType(al.type) ?? t('album.type.album'))}</p>
+    <h1>${esc(al.title)}</h1>
+    <p class="page-sub"><a href="/artista/${esc(a.slug)}">${esc(a.name)}</a> · ${count('count.songs', al.tracks.length)}${total ? ` · ${esc(t('count.minutes', { n: Math.round(total / 60) }))}` : ''}</p>
+    <p class="hero-actions">${albumEditLink(a.slug, al, 'btn btn-ghost')}</p>
+  </div>
 </header>
 <article class="album">${trackList(a.slug, al)}</article>`;
   return page(`${al.title} — ${a.name}`, body, { active: 'artistas', description: t('album.description', { album: al.title, artist: a.name }) });
