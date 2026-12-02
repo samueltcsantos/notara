@@ -196,3 +196,11 @@ Coleções (todas com `createdAt/updatedAt`, `_id` ObjectId + `uuid` público qu
 - Admin edita artista em `/admin/artistas/:slug/editar` (nome, país, bio, trocar/remover foto). **O slug não muda ao renomear.** A URL da foto leva `?v=<sha>` para não servir cache antigo.
 - Verificação visual: scripts da skill `ui-mobile-otunac` (Playwright num venv no scratchpad), 1366px e 390px. No Git Bash, rodar com `MSYS_NO_PATHCONV=1`; testar envio de texto acentuado pelo navegador, não pelo curl do Windows (manda ANSI).
 - **Decisão (2026-12-02): `SHOW_DRAFT=true` é permitido em produção** por escolha do responsável pelo produto. Letras `rights=unknown/draft` ficam visíveis ao público; o `deploy.sh` só avisa no log, e o rodapé informa a origem (LRCLIB) e o pedido de remoção. Risco de direitos autorais (SKILL.md regras 7–8) aceito conscientemente; reavaliar com assessoria jurídica.
+
+## 9. Internacionalização (2026-12-02)
+
+- Idiomas: `pt` (padrão), `en`, `es`, `tl` (Tagalog), `ceb` (Bisaya/Cebuano). Dicionários em `server/src/i18n/locales/*.ts`; **`pt.ts` é a fonte** e os demais são `Record<Key, string>` (não compila se faltar chave). O teste `i18n: todo idioma…` confere variáveis `{x}` e plural `singular|plural`.
+- Escolha: `?lang=xx` (grava cookie) > cookie `notara_lang` > `Accept-Language` (`fil` → `tl`) > `pt`. Troca pelo seletor do topo (`/idioma?l=xx&volta=/caminho`, só caminhos internos) ou na página `/conta`.
+- Uso: `t('chave', { var })` e `tn('count.songs', n)` (ou `count()` nas views). O idioma da requisição vem de `AsyncLocalStorage` (middleware em `server.ts`). Textos do JS do navegador vão em `<body data-i18n>` (`jsMessages()`).
+- Erros de serviço (`ValidationError`, `SignupError`, `ConflictError`) usam **chaves** (`err.*`); a UI traduz. A API de ingestão responde em português (`tIn('pt', …)`). Mensagens de erro vindas da query string só aparecem se forem chaves conhecidas (`isKey`).
+- Conteúdo do catálogo (nomes, títulos, letras, biografias) **não** é traduzido. Tagalog e Bisaya precisam de revisão por falante nativo.

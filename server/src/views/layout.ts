@@ -1,3 +1,5 @@
+import { t, tn, htmlLang, jsMessages, currentLocale, LOCALES, LOCALE_NAMES, type Key } from '../i18n/index.ts';
+
 export const esc = (s: unknown): string =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -7,7 +9,8 @@ export const fmtDur = (s: number | null | undefined): string =>
 export const initials = (name: string): string =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
 
-export const plural = (n: number, um: string, varios: string): string => `${n} ${n === 1 ? um : varios}`;
+/** Contagem traduzida com plural ("1 música" / "20 músicas"). */
+export const count = (key: Key, n: number): string => tn(key, n);
 
 /** Destino ativo da navegação (topo no desktop, barra inferior no celular). */
 export type NavKey = 'inicio' | 'artistas' | 'busca' | 'conta' | 'admin' | null;
@@ -18,6 +21,7 @@ const ICON = {
   busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   conta: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
 };
+const GLOBE = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>';
 const svg = (paths: string) =>
   `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 
@@ -35,69 +39,98 @@ function navLink(href: string, key: Exclude<NavKey, null>, label: string, active
 export function page(title: string, body: string, opts: { q?: string; description?: string; active?: NavKey } = {}): string {
   const desc = opts.description ? `<meta name="description" content="${esc(opts.description)}">` : '';
   const active = opts.active ?? null;
-  const main = (cls: string) => `<nav class="${cls}" aria-label="Navegação principal">
-    ${navLink('/', 'inicio', 'Início', active, ICON.inicio)}
-    ${navLink('/artistas', 'artistas', 'Artistas', active, ICON.artistas)}
-    ${navLink('/busca', 'busca', 'Buscar', active, ICON.busca)}
+  const main = (cls: string) => `<nav class="${cls}" aria-label="${esc(t('nav.main'))}">
+    ${navLink('/', 'inicio', esc(t('nav.home')), active, ICON.inicio)}
+    ${navLink('/artistas', 'artistas', esc(t('nav.artists')), active, ICON.artistas)}
+    ${navLink('/busca', 'busca', esc(t('nav.search')), active, ICON.busca)}
     <!--ACCT:${active ?? ''}-->
   </nav>`;
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+  return `<!doctype html><html lang="${htmlLang()}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)} · Notara</title>${desc}
 <meta name="theme-color" content="#121212">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=3">
+<link rel="stylesheet" href="/style.css?v=5">
 <script src="/theme-init.js"></script>
-</head><body>
-<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+</head><body data-i18n="${esc(JSON.stringify(jsMessages()))}">
+<a class="skip" href="#conteudo">${esc(t('nav.skip'))}</a>
 <header class="topbar">
-  <a class="logo" href="/" aria-label="Notara, início">Notara</a>
+  <a class="logo" href="/" aria-label="${esc(t('nav.logo'))}">Notara</a>
   ${main('top-nav')}
   <form class="search" action="/busca" role="search">
-    <label class="sr-only" for="q">Buscar</label>
-    <input id="q" name="q" value="${esc(opts.q ?? '')}" placeholder="Artista, álbum ou música" type="search" autocomplete="off" enterkeyhint="search">
+    <label class="sr-only" for="q">${esc(t('search.label'))}</label>
+    <input id="q" name="q" value="${esc(opts.q ?? '')}" placeholder="${esc(t('search.placeholder'))}" type="search" autocomplete="off" enterkeyhint="search">
   </form>
   <div class="top-actions">
-    <button type="button" class="icon-btn" data-theme-toggle aria-label="Alternar tema claro e escuro">
+    <button type="button" class="icon-btn" data-theme-toggle aria-label="${esc(t('theme.toggle'))}">
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
     </button>
+    <!--LANG-->
     <!--NAV-->
   </div>
 </header>
 <main id="conteudo" class="container">${body}</main>
-<footer class="footer">Notara · catálogo em construção · ${process.env.SHOW_DRAFT === 'true'
-    ? 'letras enviadas pela comunidade (LRCLIB); para pedir remoção, entre em contato'
-    : 'letras sem licença confirmada não são publicadas'} · ${new Date().getFullYear()}</footer>
+<footer class="footer">${esc(t('footer.base'))} · ${esc(t(process.env.SHOW_DRAFT === 'true' ? 'footer.community' : 'footer.noLicense'))} · ${new Date().getFullYear()}</footer>
 ${main('bottom-nav')}
-<script src="/app.js?v=3" defer></script>
+<script src="/app.js?v=4" defer></script>
 </body></html>`;
 }
 
-export function notFound(what = 'Página'): string {
-  return page('Não encontrado', `<section class="empty-state"><h1>${esc(what)} não encontrada</h1><p>O endereço pode ter mudado.</p><p><a class="btn" href="/">Voltar ao início</a></p></section>`);
+export function notFound(what: 'notfound.artist' | 'notfound.album' | 'notfound.song' | 'notfound.page' = 'notfound.page'): string {
+  return page(t('notfound.title'), `<section class="empty-state"><h1>${esc(t(what))}</h1><p>${esc(t('notfound.hint'))}</p><p><a class="btn" href="/">${esc(t('common.backHome'))}</a></p></section>`);
+}
+
+/** Página simples de mensagem (erro, recusa). */
+export function messagePage(titleKey: Key, headingKey: Key): string {
+  return page(t(titleKey), `<section class="empty-state"><h1>${esc(t(headingKey))}</h1><p><a class="btn" href="/">${esc(t('common.backHome'))}</a></p></section>`);
+}
+
+/**
+ * Seletor de idioma: <details> com links (funciona sem JavaScript). Cada link passa por /idioma,
+ * que grava o cookie e volta para a mesma página.
+ */
+function langItems(currentUrl: string): string {
+  const cur = currentLocale();
+  const back = encodeURIComponent(currentUrl.startsWith('/') && !currentUrl.startsWith('//') ? currentUrl : '/');
+  return LOCALES.map((l) => `<li><a href="/idioma?l=${l}&amp;volta=${back}" lang="${l}" hreflang="${l}"${l === cur ? ' aria-current="true"' : ''}>${esc(LOCALE_NAMES[l])}</a></li>`).join('');
+}
+
+/** Lista de idiomas sempre visível (página da conta). */
+export function langSwitcherList(currentUrl: string): string {
+  return `<ul class="lang-list" aria-label="${esc(t('lang.label'))}">${langItems(currentUrl)}</ul>`;
+}
+
+export function langSwitcher(currentUrl: string): string {
+  const cur = currentLocale();
+  const items = langItems(currentUrl);
+  return `<details class="lang" data-lang-menu>
+  <summary class="icon-btn lang-btn" aria-label="${esc(t('lang.choose'))}: ${esc(LOCALE_NAMES[cur])}">${svg(GLOBE)}<span class="lang-code">${cur.toUpperCase()}</span></summary>
+  <ul class="lang-menu" aria-label="${esc(t('lang.label'))}">${items}</ul>
+</details>`;
 }
 
 export interface NavUser { name: string; isAdmin: boolean }
 
 /** Ações do topo (Admin/Sair ou Entrar/Criar conta). */
 export function navHtml(user: NavUser | null | undefined): string {
-  if (!user) return '<a class="pill pill-ghost hide-mobile" href="/cadastrar">Criar conta</a><a class="pill hide-mobile" href="/entrar">Entrar</a>';
-  const admin = user.isAdmin ? '<a class="pill hide-mobile" href="/admin">Admin</a>' : '';
-  return `${admin}<form class="logout hide-mobile" action="/sair" method="post"><button type="submit" class="pill">Sair</button></form>`;
+  if (!user) return `<a class="pill pill-ghost hide-mobile" href="/cadastrar">${esc(t('nav.signup'))}</a><a class="pill hide-mobile" href="/entrar">${esc(t('nav.signin'))}</a>`;
+  const admin = user.isAdmin ? `<a class="pill hide-mobile" href="/admin">${esc(t('nav.admin'))}</a>` : '';
+  return `${admin}<form class="logout hide-mobile" action="/sair" method="post"><button type="submit" class="pill">${esc(t('nav.signout'))}</button></form>`;
 }
 
 /** Item "Conta" (logado) ou "Entrar" (visitante) das navegações. */
 export function accountLink(user: NavUser | null | undefined, active: string): string {
   const cur = active === 'conta' || active === 'admin' ? ' aria-current="page"' : '';
   return user
-    ? `<a href="/conta"${cur}>${svg(ICON.conta)}<span>Conta</span></a>`
-    : `<a href="/entrar"${cur}>${svg(ICON.conta)}<span>Entrar</span></a>`;
+    ? `<a href="/conta"${cur}>${svg(ICON.conta)}<span>${esc(t('nav.account'))}</span></a>`
+    : `<a href="/entrar"${cur}>${svg(ICON.conta)}<span>${esc(t('nav.signin'))}</span></a>`;
 }
 
 /** Preenche os marcadores do layout conforme a sessão. */
-export function fillNav(html: string, user: NavUser | null | undefined): string {
+export function fillNav(html: string, user: NavUser | null | undefined, currentUrl = '/'): string {
   return html
     .replace('<!--NAV-->', navHtml(user))
+    .replace('<!--LANG-->', langSwitcher(currentUrl))
     .replace(/<!--ACCT:([a-z]*)-->/g, (_m, a: string) => accountLink(user, a))
     .replace(/<!--ADMINONLY-->([\s\S]*?)<!--\/ADMINONLY-->/g, (_m, inner: string) => (user?.isAdmin ? inner : ''));
 }

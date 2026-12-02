@@ -1,6 +1,7 @@
 import express from 'express';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { ValidationError, ConflictError } from '../services/artists.ts';
+import { tIn } from '../i18n/index.ts';
 import { NotFoundError, upsertAlbum, upsertArtist, upsertLyrics, upsertTrack } from '../services/ingest.ts';
 
 // REST de escrita para importação. Autenticação: Authorization: Bearer <INGEST_API_TOKEN>.
@@ -23,9 +24,9 @@ export function ingestRouter(): express.Router {
   const h = (fn: (req: express.Request) => Promise<{ status: number; body: unknown }>): express.RequestHandler =>
     (req, res, next) => {
       fn(req).then((o) => res.status(o.status).json(o.body)).catch((e) => {
-        if (e instanceof ValidationError) return res.status(422).json({ error: 'validation', message: e.message });
+        if (e instanceof ValidationError) return res.status(422).json({ error: 'validation', message: tIn('pt', e.message) });
         if (e instanceof NotFoundError) return res.status(404).json({ error: 'not_found', message: e.message });
-        if (e instanceof ConflictError) return res.status(409).json({ error: 'conflict', message: e.message });
+        if (e instanceof ConflictError) return res.status(409).json({ error: 'conflict', message: tIn('pt', e.message) });
         next(e);
       });
     };

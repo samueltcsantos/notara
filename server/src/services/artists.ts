@@ -12,6 +12,7 @@ export interface NewArtist {
   photo?: { buffer: Buffer } | null;
 }
 
+/** Erros de validação: a mensagem é uma chave de tradução (i18n) ou um texto livre. */
 export class ValidationError extends Error {}
 export class ConflictError extends Error {}
 
@@ -31,8 +32,8 @@ function cleanText(v: unknown, max: number): string | null {
 
 async function uploadPhoto(buffer: Buffer): Promise<{ key: string; url: string; sha256: string; mime: string }> {
   const img = sniffImage(buffer);
-  if (!img) throw new ValidationError('Foto inválida: envie JPEG, PNG ou WebP.');
-  if (buffer.length > PHOTO_MAX_BYTES) throw new ValidationError('Foto acima de 5 MB.');
+  if (!img) throw new ValidationError('err.photoInvalid');
+  if (buffer.length > PHOTO_MAX_BYTES) throw new ValidationError('err.photoTooBig');
   const sha256 = createHash('sha256').update(buffer).digest('hex');
   const key = `${NOTARA_PREFIX}artists/v1/${sha256}.${img.ext}`;
   const up = await putObject(key, buffer, { contentType: img.mime, metadata: { sha256 }, prefix: NOTARA_PREFIX });
@@ -53,10 +54,10 @@ export interface ArtistEdit {
  */
 export async function updateArtist(slug: string, input: ArtistEdit): Promise<{ slug: string }> {
   const name = cleanText(input.name, 120);
-  if (!name) throw new ValidationError('Informe o nome do artista.');
+  if (!name) throw new ValidationError('err.artistName');
   const bio = cleanText(input.bio ?? null, 4000);
   const country = cleanText(input.countryCode ?? null, 2)?.toUpperCase() ?? null;
-  if (country && !/^[A-Z]{2}$/.test(country)) throw new ValidationError('Código de país deve ter 2 letras (ex.: BR).');
+  if (country && !/^[A-Z]{2}$/.test(country)) throw new ValidationError('err.country');
   const photo = input.photo ? await uploadPhoto(input.photo.buffer) : null;
 
   const sets = ['name = $2', 'bio = $3', 'country_code = $4', 'updated_at = now()'];
@@ -68,21 +69,21 @@ export async function updateArtist(slug: string, input: ArtistEdit): Promise<{ s
     sets.push('image_key = NULL', 'image_url = NULL', 'image_sha256 = NULL', 'image_mime = NULL');
   }
   const r = await pool.query(`UPDATE artists SET ${sets.join(', ')} WHERE slug = $1 RETURNING slug`, params);
-  if (!r.rowCount) throw new ValidationError('Artista não encontrado.');
+  if (!r.rowCount) throw new ValidationError('err.artistNotFound');
   return { slug };
 }
 
 /** Cadastra um artista (com foto e bibliografia opcionais). Sem colisão silenciosa de slug. */
 export async function createArtist(input: NewArtist): Promise<{ id: string; slug: string }> {
   const name = cleanText(input.name, 120);
-  if (!name) throw new ValidationError('Informe o nome do artista.');
+  if (!name) throw new ValidationError('err.artistName');
   const bio = cleanText(input.bio ?? null, 4000);
   const country = cleanText(input.countryCode ?? null, 2)?.toUpperCase() ?? null;
-  if (country && !/^[A-Z]{2}$/.test(country)) throw new ValidationError('Código de país deve ter 2 letras (ex.: BR).');
+  if (country && !/^[A-Z]{2}$/.test(country)) throw new ValidationError('err.country');
 
   const slug = slugify(name);
   const exists = await pool.query('SELECT 1 FROM artists WHERE slug = $1', [slug]);
-  if (exists.rowCount) throw new ConflictError(`Já existe um artista com o slug "${slug}".`);
+  if (exists.rowCount) throw new ConflictError('err.artistExists');
 
   const photo = input.photo ? await uploadPhoto(input.photo.buffer) : null;
 
@@ -104,6 +105,52 @@ export async function getArtistBySlug(slug: string) {
 }
 
 export interface ArtistListItem { name: string; slug: string; country_code: string | null; has_photo: boolean; photo_v: string | null; songs: number }
+
+// Inicial para o índice A–Z: ignora artigo inicial ("The", "Os", "A"...) e acento; fora de A–Z vira "#".
+// Mesma regra de firstLetter() em views/catalog.ts.
+const LETTER_SQL = `(SELECT CASE WHEN x ~ '^[A-Z]' THEN left(x, 1) ELSE '#' END
+  FROM (SELECT upper(immutable_unaccent(regexp_replace(btrim(ar.name), '^(the|os|as|o|a)\\s+', '', 'i'))) x) t)`;
+
+export const ARTISTS_PER_PAGE = 10;
+
+export interface ArtistPage {
+  items: ArtistListItem[];
+  total: number;
+  page: number;
+  pages: number;
+  letters: string[]; // iniciais que têm artistas (respeitando o filtro de país)
+}
+
+/** Lista paginada no banco: devolve só a página pedida (com contagem de músicas só dessas linhas). */
+export async function listArtistsPage(opts: { letra: string | null; pais: 'BR' | 'INT' | null; page: number; perPage?: number }): Promise<ArtistPage> {
+  const perPage = opts.perPage ?? ARTISTS_PER_PAGE;
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (opts.pais === 'BR') where.push(`ar.country_code = 'BR'`);
+  if (opts.pais === 'INT') where.push(`ar.country_code IS DISTINCT FROM 'BR'`);
+  const baseWhere = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  if (opts.letra) { params.push(opts.letra); where.push(`${LETTER_SQL} = $${params.length}`); }
+  const fullWhere = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
+  const [count, letters] = await Promise.all([
+    pool.query(`SELECT count(*)::int n FROM artists ar ${fullWhere}`, params),
+    pool.query(`SELECT DISTINCT ${LETTER_SQL} l FROM artists ar ${baseWhere}`),
+  ]);
+  const total: number = count.rows[0].n;
+  const pages = Math.max(1, Math.ceil(total / perPage));
+  const page = Math.min(Math.max(1, Math.floor(opts.page) || 1), pages);
+
+  const items = (await pool.query(
+    `SELECT ar.name, ar.slug, ar.country_code, ar.image_key IS NOT NULL has_photo, left(ar.image_sha256, 10) photo_v,
+            (SELECT count(*)::int FROM songs s WHERE s.primary_artist_id = ar.id) songs
+       FROM artists ar ${fullWhere}
+      ORDER BY lower(immutable_unaccent(ar.name)), ar.id
+      LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    [...params, perPage, (page - 1) * perPage],
+  )).rows as ArtistListItem[];
+
+  return { items, total, page, pages, letters: letters.rows.map((r) => r.l as string) };
+}
 
 export async function listArtists() {
   return (await pool.query(

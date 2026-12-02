@@ -330,3 +330,45 @@ details.form-box[open] > summary { margin-bottom: 14px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Paginação ---------- */
+.pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 24px 0 8px; }
+.pg-nums { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.pg {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 12px;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+a.pg:hover { border-color: var(--action); color: var(--action-text); }
+.pg.is-on { background: var(--action); border-color: var(--action); color: var(--on-action); }
+.pg.is-off { opacity: .4; }
+.pg-gap { color: var(--text-2); padding: 0 4px; }
+.pg-info { display: none; color: var(--text-2); font-size: .9rem; }
+@media (max-width: 767.98px) {
+  /* Celular: Anterior · "Página X de Y" · Próxima (os números somem) */
+  .pagination { justify-content: space-between; }
+  .pg-nums { display: none; }
+  .pg-info { display: inline; }
+}
+
+/* ---------- Seletor de idioma ---------- */
+.lang { position: relative; }
+.lang > summary { list-style: none; cursor: pointer; gap: 4px; padding: 0 10px; }
+.lang > summary::-webkit-details-marker { display: none; }
+.lang-code { font-size: .8rem; font-weight: 800; letter-spacing: .02em; }
+.lang-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 70; min-width: 180px; margin: 0; padding: 6px; list-style: none;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-2);
+}
+.lang-menu a, .lang-list a {
+  display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; font-weight: 600;
+}
+.lang-menu a:hover, .lang-list a:hover { background: var(--surface-2); color: var(--text); }
+.lang-menu a[aria-current="true"], .lang-list a[aria-current="true"] { color: var(--action-text); }
+.lang-menu a[aria-current="true"]::after, .lang-list a[aria-current="true"]::after { content: "✓"; margin-left: auto; }
+.lang-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.lang-list a { border: 1px solid var(--border); }
+.lang-box h2 { margin-top: 0; }
+@media (max-width: 767.98px) {
+  .lang > summary { padding: 0 8px; }
+  .lang-code { font-size: .72rem; }
+}

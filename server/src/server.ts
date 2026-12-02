@@ -8,13 +8,16 @@ import {
   loginBlocked, recordLoginFailure, purgeExpiredSessions,
 } from './services/sessions.ts';
 import {
-  createArtist, updateArtist, getArtistBySlug, listArtists, getDiscography, getArtistPhoto,
+  createArtist, updateArtist, getArtistBySlug, listArtists, listArtistsPage, getDiscography, getArtistPhoto,
   ValidationError, ConflictError, PHOTO_MAX_BYTES,
 } from './services/artists.ts';
 import { getSongLyrics, plainTextOf, lrcTextOf, downloadName } from './services/lyrics.ts';
 import { artistPage, albumPage, artistsPage, songPage, homePage, searchPage } from './views/catalog.ts';
 import { adminPage, editArtistPage } from './views/admin.ts';
-import { notFound, page, fillNav } from './views/layout.ts';
+import { notFound, messagePage, fillNav } from './views/layout.ts';
+import {
+  t, isKey, isLocale, runWithLocale, fromAcceptLanguage, DEFAULT_LOCALE, LOCALE_COOKIE, type Locale,
+} from './i18n/index.ts';
 import { loginPage, signupPage, accountPage, forbiddenPage } from './views/auth.ts';
 import { ingestRouter } from './routes/ingestApi.ts';
 
@@ -27,6 +30,38 @@ app.use((_req, res, next) => {
   next();
 });
 app.use('/api/v1/ingest', ingestRouter());
+
+// ---------- Idioma ----------
+// Prioridade: ?lang= na URL (e grava o cookie) > cookie notara_lang > Accept-Language do navegador > português.
+const LANG_MAX_AGE = 365 * 24 * 60 * 60;
+function langCookie(req: express.Request, locale: Locale): string {
+  const secure = process.env.NODE_ENV === 'production' || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  return `${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=${LANG_MAX_AGE}; SameSite=Lax${secure}`;
+}
+app.use((req, res, next) => {
+  let locale: Locale | null = null;
+  if (isLocale(req.query.lang)) {
+    locale = req.query.lang;
+    res.append('Set-Cookie', langCookie(req, locale));
+  }
+  if (!locale) {
+    const c = /(?:^|;\s*)notara_lang=([a-z]{2,3})/.exec(req.headers.cookie ?? '')?.[1];
+    if (isLocale(c)) locale = c;
+  }
+  locale ??= fromAcceptLanguage(req.headers['accept-language']) ?? DEFAULT_LOCALE;
+  res.locals.locale = locale;
+  res.setHeader('Content-Language', locale);
+  res.vary('Cookie').vary('Accept-Language');
+  runWithLocale(locale, next);
+});
+
+// Troca de idioma pelo seletor: grava o cookie e volta para a página de origem (só caminhos internos).
+app.get('/idioma', (req, res) => {
+  const volta = typeof req.query.volta === 'string' && req.query.volta.startsWith('/') && !req.query.volta.startsWith('//')
+    && !req.query.volta.startsWith('/\\') ? req.query.volta : '/';
+  if (isLocale(req.query.l)) res.append('Set-Cookie', langCookie(req, req.query.l));
+  res.redirect(303, volta);
+});
 app.use(express.urlencoded({ extended: false, limit: '10kb' }));
 app.use(express.static(join(import.meta.dirname, '..', 'public'), { maxAge: '1h' }));
 
@@ -51,11 +86,11 @@ app.use((req, res, next) => {
 });
 
 // Preenche o cabeçalho conforme a sessão (o marcador <!--NAV--> fica no layout).
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
   const send = res.send.bind(res) as (b?: unknown) => express.Response;
   res.send = ((body?: unknown) => {
     if (typeof body === 'string' && body.includes('<!--NAV-->')) {
-      body = fillNav(body, res.locals.user);
+      body = fillNav(body, res.locals.user, req.originalUrl);
       res.set('Cache-Control', 'private, no-store'); // HTML depende da sessão
     }
     return send(body);
@@ -68,7 +103,7 @@ app.use((req, res, next) => {
   if (req.method !== 'POST') return next();
   const origin = req.headers.origin;
   if (origin && req.headers.host && new URL(origin).host !== req.headers.host) {
-    return res.status(403).send(page('Recusado', '<section class="empty"><h1>Requisição recusada</h1></section>'));
+    return res.status(403).send(messagePage('error.title', 'error.refused'));
   }
   next();
 });
@@ -96,7 +131,17 @@ app.get('/', wrap(async (_req, res) => res.send(homePage(await listArtists()))))
 app.get('/artistas', wrap(async (req, res) => {
   const letra = typeof req.query.letra === 'string' && /^[A-Z#]$/.test(req.query.letra) ? req.query.letra : null;
   const pais = req.query.pais === 'BR' || req.query.pais === 'INT' ? req.query.pais : null;
-  res.send(artistsPage(await listArtists(), { letra, pais }));
+  const pagina = Number.parseInt(String(req.query.pagina ?? '1'), 10);
+  const data = await listArtistsPage({ letra, pais, page: Number.isFinite(pagina) ? pagina : 1 });
+  // Página além da última: redireciona para a última válida (URL canônica).
+  if (Number.isFinite(pagina) && pagina > data.pages) {
+    const q = new URLSearchParams();
+    if (pais) q.set('pais', pais);
+    if (letra) q.set('letra', letra);
+    if (data.pages > 1) q.set('pagina', String(data.pages));
+    return res.redirect(302, `/artistas${q.toString() ? `?${q}` : ''}`);
+  }
+  res.send(artistsPage(data, { letra, pais }));
 }));
 
 app.get('/busca', wrap(async (req, res) => {
@@ -106,15 +151,15 @@ app.get('/busca', wrap(async (req, res) => {
 
 app.get('/artista/:slug', wrap(async (req, res) => {
   const a = await getArtistBySlug(String(req.params.slug));
-  if (!a) return res.status(404).send(notFound('Artista'));
+  if (!a) return res.status(404).send(notFound('notfound.artist'));
   res.send(artistPage(a, await getDiscography(a.id)));
 }));
 
 app.get('/album/:artist/:album', wrap(async (req, res) => {
   const a = await getArtistBySlug(String(req.params.artist));
-  if (!a) return res.status(404).send(notFound('Álbum'));
+  if (!a) return res.status(404).send(notFound('notfound.artist'));
   const al = (await getDiscography(a.id)).find((x) => x.slug === req.params.album);
-  if (!al) return res.status(404).send(notFound('Álbum'));
+  if (!al) return res.status(404).send(notFound('notfound.album'));
   res.send(albumPage(a, al));
 }));
 
@@ -125,7 +170,7 @@ app.get('/musica/:artist/:song', wrap(async (req, res) => {
     [req.params.artist, req.params.song],
   );
   const s = r.rows[0];
-  if (!s) return res.status(404).send(notFound('Música'));
+  if (!s) return res.status(404).send(notFound('notfound.song'));
   const alb = (await pool.query(
     'SELECT al.id, al.title, al.slug FROM album_tracks at JOIN albums al ON al.id = at.album_id WHERE at.song_id = $1 LIMIT 1', [s.id])).rows[0];
   if (alb) {
@@ -162,7 +207,7 @@ app.get(/^\/download\/letra\/([0-9a-f-]{36})\.(txt|lrc)$/i, wrap(async (req, res
   const ly = await getSongLyrics(id);
   if (!ly) return res.status(404).end();
   const text = ext === 'lrc' ? lrcTextOf(ly.content) : plainTextOf(ly.content);
-  if (!text) return res.status(404).type('text').send('Esta letra não tem versão ' + ext.toUpperCase() + '.');
+  if (!text) return res.status(404).type('text').send(t('lyrics.noVersion', { fmt: ext.toUpperCase() }));
   res.attachment(downloadName(ly.artistName, ly.songTitle, ext));
   res.set('Content-Type', 'text/plain; charset=utf-8').send(text + '\n');
 }));
@@ -203,7 +248,7 @@ app.post('/cadastrar', wrap(async (req, res) => {
   const next = safeNext(req.body.next);
   const key = `signup|${req.ip}`;
   const fail = (msg: string, status = 400) => res.status(status).send(signupPage({ next, name, email, error: msg }));
-  if (loginBlocked(key)) return fail('Muitos cadastros a partir desta rede. Tente mais tarde.', 429);
+  if (loginBlocked(key)) return fail(t('signup.tooMany'), 429);
   try {
     const u = await registerUser({
       name, email,
@@ -214,7 +259,7 @@ app.post('/cadastrar', wrap(async (req, res) => {
     startSession(req, res, await createSession(u.id, req.ip ?? null, req.headers['user-agent'] ?? null));
     res.redirect(303, next === '/conta' ? '/conta?bemvindo=1' : next);
   } catch (e) {
-    if (e instanceof SignupError) return fail(e.message, e.message.includes('já tem cadastro') ? 409 : 400);
+    if (e instanceof SignupError) return fail(t(e.message), e.message === 'err.emailTaken' ? 409 : 400);
     throw e;
   }
 }));
@@ -222,7 +267,7 @@ app.post('/cadastrar', wrap(async (req, res) => {
 app.get('/conta', (req, res) => {
   const u = res.locals.user;
   if (!u) return res.redirect(303, '/entrar?next=%2Fconta');
-  res.send(accountPage(u, req.query.bemvindo ? { type: 'ok', text: 'Conta criada. Bem-vindo ao Notara!' } : undefined));
+  res.send(accountPage(u, req.query.bemvindo ? { type: 'ok', text: t('account.welcome') } : undefined));
 });
 
 app.post('/entrar', wrap(async (req, res) => {
@@ -232,13 +277,13 @@ app.post('/entrar', wrap(async (req, res) => {
   const key = `${req.ip}|${email.toLowerCase()}`;
   const fail = (msg: string, status = 401) => res.status(status).send(loginPage({ next, email, error: msg }));
 
-  if (loginBlocked(key)) return fail('Muitas tentativas. Aguarde 15 minutos e tente de novo.', 429);
-  if (!email || !password) return fail('Informe e-mail e senha.', 400);
+  if (loginBlocked(key)) return fail(t('login.tooMany'), 429);
+  if (!email || !password) return fail(t('login.missing'), 400);
 
   const user = await checkCredentials(email, password);
   if (!user) {
     recordLoginFailure(key);
-    return fail('E-mail ou senha inválidos.');
+    return fail(t('login.invalid'));
   }
   startSession(req, res, await createSession(user.id, req.ip ?? null, req.headers['user-agent'] ?? null));
   res.redirect(303, next);
@@ -263,8 +308,8 @@ function requireAdmin(): express.RequestHandler {
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: PHOTO_MAX_BYTES, files: 1 } });
 
 app.get('/admin', requireAdmin(), wrap(async (req, res) => {
-  const flash = req.query.ok ? { type: 'ok' as const, text: `Artista “${String(req.query.ok)}” salvo.` }
-    : req.query.erro ? { type: 'erro' as const, text: String(req.query.erro) } : undefined;
+  const flash = req.query.ok ? { type: 'ok' as const, text: t('admin.saved', { slug: String(req.query.ok).slice(0, 120) }) }
+    : isKey(req.query.erro) ? { type: 'erro' as const, text: t(req.query.erro) } : undefined;
   res.send(adminPage(await listArtists(), String(req.query.q ?? '').slice(0, 100), flash));
 }));
 
@@ -288,9 +333,9 @@ app.post('/admin/artistas', requireAdmin(), upload.single('foto'), wrap(async (r
 
 app.get('/admin/artistas/:slug/editar', requireAdmin(), wrap(async (req, res) => {
   const a = await getArtistBySlug(String(req.params.slug));
-  if (!a) return res.status(404).send(notFound('Artista'));
-  const flash = req.query.erro ? { type: 'erro' as const, text: String(req.query.erro) }
-    : req.query.ok ? { type: 'ok' as const, text: 'Alterações salvas.' } : undefined;
+  if (!a) return res.status(404).send(notFound('notfound.artist'));
+  const flash = isKey(req.query.erro) ? { type: 'erro' as const, text: t(req.query.erro) }
+    : req.query.ok ? { type: 'ok' as const, text: t('edit.saved') } : undefined;
   res.send(editArtistPage(a, flash));
 }));
 
@@ -317,14 +362,14 @@ app.post('/admin/artistas/:slug/editar', requireAdmin(), upload.single('foto'), 
 app.use((err: Error & { code?: string }, req: express.Request, res: express.Response, next: express.NextFunction) => {
   if (err.code === 'LIMIT_FILE_SIZE') {
     const back = req.path.endsWith('/editar') ? req.path : '/admin';
-    return res.redirect(303, `${back}?erro=${encodeURIComponent('Foto acima de 5 MB.')}`);
+    return res.redirect(303, `${back}?erro=err.photoTooBig`);
   }
   next(err);
 });
 
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error('[erro]', err.name); // sem stack/detalhes ao cliente
-  res.status(500).send(page('Erro', '<section class="empty-state"><h1>Erro interno</h1><p><a href="/">Voltar ao início</a></p></section>'));
+  res.status(500).send(messagePage('error.title', 'error.internal'));
 });
 
 // ---------- Boot ----------

@@ -58,3 +58,46 @@ test('artistas: inicial ignora artigo e acento', () => {
   assert.equal(firstLetter('Élis Regina'), 'E');
   assert.equal(firstLetter('2Pac'), '#');
 });
+
+import { pageWindow } from '../src/views/catalog.ts';
+
+test('paginação: mostra primeira, última e vizinhas da atual, com reticências', () => {
+  assert.deepEqual(pageWindow(1, 1), [1]);
+  assert.deepEqual(pageWindow(1, 3), [1, 2, 3]);
+  assert.deepEqual(pageWindow(1, 50), [1, 2, null, 50]);
+  assert.deepEqual(pageWindow(25, 50), [1, null, 24, 25, 26, null, 50]);
+  assert.deepEqual(pageWindow(50, 50), [1, null, 49, 50]);
+});
+
+import { LOCALES, tIn, fromAcceptLanguage, runWithLocale, tn, t } from '../src/i18n/index.ts';
+import { pt } from '../src/i18n/locales/pt.ts';
+
+test('i18n: todo idioma traduz todas as chaves, com as mesmas variáveis e plural', () => {
+  const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+  for (const l of LOCALES) {
+    for (const k of Object.keys(pt) as (keyof typeof pt)[]) {
+      const v = tIn(l, k);
+      assert.ok(v.trim().length > 0, `${l}:${k} vazio`);
+      assert.equal(vars(v), vars(pt[k]), `${l}:${k} variáveis diferentes`);
+      assert.equal(v.includes('|'), pt[k].includes('|'), `${l}:${k} plural diferente`);
+    }
+  }
+});
+
+test('i18n: idioma do navegador, plural e fallback', () => {
+  assert.equal(fromAcceptLanguage('en-US,en;q=0.9,pt;q=0.8'), 'en');
+  assert.equal(fromAcceptLanguage('fr-FR,es;q=0.7'), 'es');
+  assert.equal(fromAcceptLanguage('fil-PH'), 'tl');
+  assert.equal(fromAcceptLanguage('ceb,en;q=0.5'), 'ceb');
+  assert.equal(fromAcceptLanguage('pt;q=0.2,en;q=0.9'), 'en');
+  assert.equal(fromAcceptLanguage('de-DE'), null);
+  assert.equal(fromAcceptLanguage(undefined), null);
+  runWithLocale('en', () => {
+    assert.equal(tn('count.songs', 1), '1 song');
+    assert.equal(tn('count.songs', 20), '20 songs');
+    assert.equal(t('nav.search'), 'Search');
+    assert.equal(t('texto livre sem chave'), 'texto livre sem chave');
+  });
+  runWithLocale('ceb', () => assert.equal(tn('count.songs', 3), '3 ka kanta'));
+  assert.equal(t('nav.search'), 'Buscar'); // fora de requisição: português
+});

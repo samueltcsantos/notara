@@ -1,4 +1,5 @@
-import { artistAvatar, esc, flashHtml, page } from './layout.ts';
+import { artistAvatar, count, esc, flashHtml, page } from './layout.ts';
+import { t } from '../i18n/index.ts';
 import type { ArtistListItem } from '../services/artists.ts';
 
 type Flash = { type: 'ok' | 'erro'; text: string };
@@ -6,15 +7,15 @@ type Flash = { type: 'ok' | 'erro'; text: string };
 function artistFields(a?: { name: string; country_code: string | null; bio: string | null }): string {
   return `
     <div class="field">
-      <label for="name">Nome <span class="req" aria-hidden="true">*</span></label>
+      <label for="name">${esc(t('field.name'))} <span class="req" aria-hidden="true">*</span></label>
       <input id="name" name="name" required maxlength="120" autocomplete="off" value="${esc(a?.name ?? '')}">
     </div>
     <div class="field">
-      <label for="country_code">País <span class="hint">código de 2 letras, ex.: BR</span></label>
+      <label for="country_code">${esc(t('admin.country'))} <span class="hint">${esc(t('admin.countryHint'))}</span></label>
       <input id="country_code" name="country_code" maxlength="2" pattern="[A-Za-z]{2}" placeholder="BR" autocapitalize="characters" value="${esc(a?.country_code ?? '')}">
     </div>
     <div class="field">
-      <label for="bio">Biografia</label>
+      <label for="bio">${esc(t('admin.bio'))}</label>
       <textarea id="bio" name="bio" rows="7" maxlength="4000">${esc(a?.bio ?? '')}</textarea>
     </div>`;
 }
@@ -30,33 +31,33 @@ export function adminPage(artists: ArtistListItem[], q: string, flash?: Flash): 
       ${artistAvatar(a, 'row-avatar', 48)}
       <div class="row-main">
         <a class="row-title" href="/artista/${esc(a.slug)}" title="${esc(a.name)}">${esc(a.name)}</a>
-        <span class="row-meta">${esc(a.country_code ?? '—')} · ${a.songs} músicas · ${a.has_photo ? 'com foto' : '<b class="warn">sem foto</b>'}</span>
+        <span class="row-meta">${esc(a.country_code ?? '—')} · ${count('count.songs', a.songs)} · ${a.has_photo ? esc(t('admin.withPhoto')) : `<b class="warn">${esc(t('admin.noPhoto'))}</b>`}</span>
       </div>
-      <a class="btn btn-ghost btn-sm" href="/admin/artistas/${esc(a.slug)}/editar" aria-label="Editar ${esc(a.name)}">Editar</a>
+      <a class="btn btn-ghost btn-sm" href="/admin/artistas/${esc(a.slug)}/editar" aria-label="${esc(t('admin.editAria', { name: a.name }))}">${esc(t('admin.edit'))}</a>
     </li>`).join('');
-  return page('Admin', `
+  return page(t('nav.admin'), `
 <header class="page-head">
-  <p class="eyebrow">Administração</p>
-  <h1>Artistas</h1>
-  <p class="page-sub">${artists.length} cadastrados · ${semFoto} sem foto</p>
+  <p class="eyebrow">${esc(t('admin.eyebrow'))}</p>
+  <h1>${esc(t('admin.title'))}</h1>
+  <p class="page-sub">${esc(t('admin.summary', { total: artists.length, noPhoto: semFoto }))}</p>
 </header>
 ${flashHtml(flash)}
 <form class="hero-search page-search" action="/admin" method="get" role="search">
-  <label class="sr-only" for="aq">Filtrar artistas</label>
-  <input id="aq" name="q" type="search" value="${esc(q)}" placeholder="Filtrar por nome" autocomplete="off">
-  <button class="btn" type="submit">Filtrar</button>
+  <label class="sr-only" for="aq">${esc(t('admin.filterLabel'))}</label>
+  <input id="aq" name="q" type="search" value="${esc(q)}" placeholder="${esc(t('admin.filterPlaceholder'))}" autocomplete="off">
+  <button class="btn" type="submit">${esc(t('admin.filterBtn'))}</button>
 </form>
-<ul class="admin-list" aria-label="Artistas cadastrados">${rows || '<li class="empty-state">Nenhum artista encontrado.</li>'}</ul>
+<ul class="admin-list" aria-label="${esc(t('admin.list'))}">${rows || `<li class="empty-state">${esc(t('admin.none'))}</li>`}</ul>
 
 <details class="form-box">
-  <summary class="btn btn-ghost">Adicionar artista</summary>
+  <summary class="btn btn-ghost">${esc(t('admin.add'))}</summary>
   <form class="form" action="/admin/artistas" method="post" enctype="multipart/form-data">
     ${artistFields()}
     <div class="field">
-      <label for="foto">Foto <span class="hint">JPEG, PNG ou WebP, até 5 MB</span></label>
+      <label for="foto">${esc(t('admin.photo'))} <span class="hint">${esc(t('admin.photoHint'))}</span></label>
       <input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp">
     </div>
-    <button type="submit" class="btn">Cadastrar artista</button>
+    <button type="submit" class="btn">${esc(t('admin.create'))}</button>
   </form>
 </details>`, { active: 'admin' });
 }
@@ -66,24 +67,24 @@ export function editArtistPage(
   flash?: Flash,
 ): string {
   const hasPhoto = !!a.image_key;
-  return page(`Editar ${a.name}`, `
-<nav class="crumbs" aria-label="Trilha"><a href="/admin">Admin</a> <span aria-hidden="true">›</span> <a href="/artista/${esc(a.slug)}">${esc(a.name)}</a></nav>
-<header class="page-head"><p class="eyebrow">Editar artista</p><h1>${esc(a.name)}</h1>
-  <p class="page-sub">O endereço da página (/artista/${esc(a.slug)}) não muda ao renomear.</p></header>
+  return page(t('edit.title', { name: a.name }), `
+<nav class="crumbs" aria-label="${esc(t('crumbs'))}"><a href="/admin">${esc(t('nav.admin'))}</a> <span aria-hidden="true">›</span> <a href="/artista/${esc(a.slug)}">${esc(a.name)}</a></nav>
+<header class="page-head"><p class="eyebrow">${esc(t('edit.eyebrow'))}</p><h1>${esc(a.name)}</h1>
+  <p class="page-sub">${esc(t('edit.slugNote', { slug: a.slug }))}</p></header>
 ${flashHtml(flash)}
 <form class="form form-box" action="/admin/artistas/${esc(a.slug)}/editar" method="post" enctype="multipart/form-data">
   <div class="photo-edit">
     ${artistAvatar({ name: a.name, slug: a.slug, has_photo: hasPhoto, photo_v: a.image_sha256?.slice(0, 10) }, 'photo photo-sm', 120)}
     <div class="field">
-      <label for="foto">${hasPhoto ? 'Trocar foto' : 'Enviar foto'} <span class="hint">JPEG, PNG ou WebP, até 5 MB</span></label>
+      <label for="foto">${esc(t(hasPhoto ? 'edit.changePhoto' : 'edit.sendPhoto'))} <span class="hint">${esc(t('admin.photoHint'))}</span></label>
       <input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp">
-      ${hasPhoto ? '<label class="check"><input type="checkbox" name="remove_photo" value="1"> Remover foto atual</label>' : ''}
+      ${hasPhoto ? `<label class="check"><input type="checkbox" name="remove_photo" value="1"> ${esc(t('edit.removePhoto'))}</label>` : ''}
     </div>
   </div>
   ${artistFields(a)}
   <div class="form-actions">
-    <a class="btn btn-ghost" href="/admin">Cancelar</a>
-    <button type="submit" class="btn">Salvar alterações</button>
+    <a class="btn btn-ghost" href="/admin">${esc(t('edit.cancel'))}</a>
+    <button type="submit" class="btn">${esc(t('edit.save'))}</button>
   </div>
 </form>`, { active: 'admin' });
 }
