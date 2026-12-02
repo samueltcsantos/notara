@@ -8,7 +8,7 @@ export const initials = (name: string): string =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
 
 // Script de tema roda antes do primeiro paint (arquivo externo: CSP sem inline).
-export function page(title: string, body: string, opts: { q?: string; description?: string; admin?: boolean } = {}): string {
+export function page(title: string, body: string, opts: { q?: string; description?: string } = {}): string {
   const desc = opts.description ? `<meta name="description" content="${esc(opts.description)}">` : '';
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -26,9 +26,9 @@ export function page(title: string, body: string, opts: { q?: string; descriptio
   </form>
   <nav class="top-actions" aria-label="Preferências">
     <button type="button" class="icon-btn" data-theme-toggle aria-label="Alternar tema claro e escuro">
-      <span aria-hidden="true">◐</span>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
     </button>
-    ${opts.admin ? '<a class="pill" href="/admin">Admin</a>' : ''}
+    <!--NAV-->
   </nav>
 </header>
 <main id="conteudo" class="container">${body}</main>
@@ -39,4 +39,13 @@ export function page(title: string, body: string, opts: { q?: string; descriptio
 
 export function notFound(what = 'Página'): string {
   return page('Não encontrado', `<section class="empty"><h1>${esc(what)} não encontrada</h1><p><a href="/">Voltar ao início</a></p></section>`);
+}
+
+export interface NavUser { name: string; isAdmin: boolean }
+
+/** Conteúdo do cabeçalho (Admin/Sair ou Entrar). Preenche o marcador <!--NAV--> no envio da resposta. */
+export function navHtml(user: NavUser | null | undefined): string {
+  if (!user) return '<a class="pill" href="/entrar">Entrar</a>';
+  const admin = user.isAdmin ? '<a class="pill" href="/admin">Admin</a>' : '';
+  return `${admin}<form class="logout" action="/sair" method="post"><button type="submit" class="pill">Sair</button></form>`;
 }

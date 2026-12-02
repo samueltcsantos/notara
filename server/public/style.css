@@ -179,3 +179,19 @@ th { color: var(--text-2); font-size: 0.85rem; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Login e sessão */
+.login { max-width: 420px; margin: 24px auto 0; }
+.login .form { margin-top: 12px; }
+.btn-block { width: 100%; }
+.logout { margin: 0; display: inline-flex; }
+.form .btn { justify-self: start; }
+
+/* Celular: a busca ganha linha própria e o resto do cabeçalho fica numa linha só */
+@media (max-width: 640px) {
+  .topbar { flex-wrap: wrap; row-gap: 8px; }
+  .logo { flex: 1; }
+  .search { order: 3; flex-basis: 100%; }
+  .top-actions { gap: 6px; }
+  .icon-btn svg { display: block; }
+}
