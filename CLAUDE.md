@@ -224,7 +224,7 @@ Coleções (todas com `createdAt/updatedAt`, `_id` ObjectId + `uuid` público qu
 | Etapa | Lotes | Conteúdo | Validação antes de seguir |
 |---|---|---|---|
 | E0 | piloto | Legião Urbana, Engenheiros do Hawaii | Usuário avalia o site (feito o envio; aguardando avaliação) |
-| E1 | 01–02 | 97 brasileiros (~16 mil músicas) | Conferir `lote-NN.log` (erros = 0), `reimportar.txt` vazio, 3 artistas por amostragem no site |
+| E1 | 01–02 | 97 brasileiros (~16 mil músicas) — **feito em 2026-12-02**: 16.111 músicas, 3.945 álbuns, 0 erros (lote 01 11 min; lote 02 38 min por 2 travadas longas, Beth Carvalho 23 min e Gilberto Gil 5 min, recuperadas pelo retry) | Conferir `lote-NN.log` (erros = 0), `reimportar.txt` vazio, 3 artistas por amostragem no site |
 | E2 | 03–08 | internacionais pequenos/médios (~47 mil) | Idem, 1 lote por vez |
 | E3 | 09–18 | internacionais médios/grandes (~78 mil) | Idem; observar memória/CPU do VPS e tempo de resposta do site |
 | E4 | 19–23 | 13 gigantes (Beatles, Elvis, Sinatra, Lata Mangeshkar…) | Conferir paginação da discografia desses artistas |

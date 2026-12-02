@@ -295,10 +295,10 @@ details.form-box[open] > summary { margin-bottom: 14px; }
 /* ---------- Telas maiores ---------- */
 @media (min-width: 768px) {
   .container { padding-left: 24px; padding-right: 24px; }
-  .hero { flex-direction: row; align-items: flex-end; gap: 28px; padding: 24px 0 28px; }
+  .hero { flex-direction: row; align-items: center; gap: 28px; padding: 24px 0 28px; }
   .photo { width: 220px; height: 220px; }
   .photo-sm { width: 120px; height: 120px; }
-  .album-hero { flex-direction: row; align-items: flex-end; gap: 28px; padding: 24px 0 28px; }
+  .album-hero { flex-direction: row; align-items: center; gap: 28px; padding: 24px 0 28px; }
   .cover-lg { width: 220px; height: 220px; }
   .hero-card { padding: 36px 32px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }

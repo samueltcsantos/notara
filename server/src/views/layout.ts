@@ -50,7 +50,7 @@ export function page(title: string, body: string, opts: { q?: string; descriptio
 <title>${esc(title)} · Notara</title>${desc}
 <meta name="theme-color" content="#121212">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=6">
+<link rel="stylesheet" href="/style.css?v=7">
 <script src="/theme-init.js"></script>
 </head><body data-i18n="${esc(JSON.stringify(jsMessages()))}">
 <a class="skip" href="#conteudo">${esc(t('nav.skip'))}</a>
