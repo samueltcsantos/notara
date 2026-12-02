@@ -71,7 +71,13 @@ main() {
   cd "$APP_DIR"
 
   echo "==> [1/5] Atualizando o código"
+  local before; before="$(git rev-parse HEAD:deploy.sh)"
   git pull --rebase
+  # O bash já carregou este arquivo: se o pull trouxe um deploy.sh novo, reexecuta a versão nova (uma vez).
+  if [ -z "${NOTARA_DEPLOY_REEXEC:-}" ] && [ "$(git rev-parse HEAD:deploy.sh)" != "$before" ]; then
+    echo "==> deploy.sh mudou no pull; reiniciando com a versão nova"
+    NOTARA_DEPLOY_REEXEC=1 exec bash "$APP_DIR/deploy.sh" "$@"
+  fi
 
   echo "==> [2/5] Conferindo o server/.env"
   check_env
