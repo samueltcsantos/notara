@@ -18,3 +18,12 @@ Config em `server/.env` (`DATABASE_URL`, `PORT`, `SHOW_DRAFT`).
 Letras do seed entram `rights_status=unknown`, `editorial_status=draft`. O site só exibe letras `published`,
 exceto com `SHOW_DRAFT=true` (somente dev). **Desvio consciente do SKILL.md:** nesta fase o texto da letra
 fica no Postgres (`lyrics.plain_text/synced_text`); migrar para Spaces quando houver fluxo de licenciamento.
+
+## Importação via API REST (um artista por vez)
+O script nunca toca no banco: tudo passa pelo servidor. Defina `INGEST_API_TOKEN` (≥24 chars) no `server/.env` do servidor; sem ele a API de escrita fica desligada (404).
+
+```
+cd server && npm run import:artist -- --artist "Legião Urbana" [--api http://localhost:3000] [--limit N] [--dry-run]
+```
+Endpoints (`Authorization: Bearer <token>`, JSON, idempotentes): `POST /api/v1/ingest/artists`, `/artists/:artist/albums`,
+`/artists/:artist/albums/:album/tracks`, `/songs/:id/lyrics` (grava no Spaces; sempre `rights=unknown`, `draft`).

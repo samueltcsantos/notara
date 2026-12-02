@@ -16,6 +16,7 @@ import { artistPage, songPage, homePage, searchPage } from './views/catalog.ts';
 import { adminPage } from './views/admin.ts';
 import { notFound, page, navHtml } from './views/layout.ts';
 import { loginPage } from './views/auth.ts';
+import { ingestRouter } from './routes/ingestApi.ts';
 
 const app = express();
 app.disable('x-powered-by');
@@ -25,6 +26,7 @@ app.use((_req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
 });
+app.use('/api/v1/ingest', ingestRouter());
 app.use(express.urlencoded({ extended: false, limit: '10kb' }));
 app.use(express.static(join(import.meta.dirname, '..', 'public'), { maxAge: '1h' }));
 

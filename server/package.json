@@ -7,6 +7,7 @@
     "start": "node --import tsx src/server.ts",
     "migrate": "node --import tsx scripts/migrate.ts",
     "ingest:artist": "node --import tsx scripts/ingest/ingest-artist.ts",
+    "import:artist": "node --import tsx scripts/ingest/import-artist.ts",
     "register:manifest": "node --import tsx scripts/ingest/register-manifest.ts",
     "spaces:roundtrip": "node --import tsx scripts/ingest/spaces-roundtrip.ts",
     "typecheck": "tsc --noEmit",
