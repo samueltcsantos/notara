@@ -66,11 +66,14 @@ export async function upsertAlbum(artistSlug: string, b: Record<string, unknown>
   return { id: r.rows[0].id as string, slug: r.rows[0].slug as string, created: r.rows[0].created as boolean };
 }
 
-/** Música dentro de um álbum (cria a música e a posição na faixa). Chave natural: source (se dada) ou slug do título. */
+/**
+ * Música dentro de um álbum (cria a música e a posição na faixa). Chave natural: source (se dada) ou slug do título.
+ * trackNumber opcional: sem ele, música nova entra no fim do álbum e música já presente mantém a posição.
+ */
 export async function upsertTrack(artistSlug: string, albumSlug: string, b: Record<string, unknown>) {
   const title = text(b.title, 200, 'title')!;
   const dur = int(b.durationSeconds, 1, 36000, 'durationSeconds');
-  const trackNumber = int(b.trackNumber, 1, 999, 'trackNumber', true)!;
+  const trackNumber = int(b.trackNumber, 1, 9999, 'trackNumber');
   const discNumber = int(b.discNumber, 1, 99, 'discNumber') ?? 1;
   const src = (b.source ?? null) as { name?: unknown; id?: unknown } | null;
   const srcName = src ? text(src.name, 40, 'source.name') : null;
@@ -85,6 +88,8 @@ export async function upsertTrack(artistSlug: string, albumSlug: string, b: Reco
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
+    // Serializa por artista: evita corrida em slug de música e em "próxima posição" quando o cliente envia em paralelo.
+    await c.query('SELECT 1 FROM artists WHERE id = $1 FOR UPDATE', [artistId]);
     let slug = slugify(title);
     let songId: string | undefined;
     if (srcName) {
@@ -106,10 +111,18 @@ export async function upsertTrack(artistSlug: string, albumSlug: string, b: Reco
          VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [title, slug, artistId, dur, srcName, srcId])).rows[0].id as string;
     }
     const sg = (await c.query('SELECT slug FROM songs WHERE id=$1', [songId])).rows[0].slug as string;
-    await c.query(
-      `INSERT INTO album_tracks (album_id, song_id, disc_number, track_number) VALUES ($1,$2,$3,$4)
-       ON CONFLICT (album_id, song_id) DO UPDATE SET disc_number=EXCLUDED.disc_number, track_number=EXCLUDED.track_number`,
-      [albumId, songId, discNumber, trackNumber]);
+    if (trackNumber !== null) {
+      await c.query(
+        `INSERT INTO album_tracks (album_id, song_id, disc_number, track_number) VALUES ($1,$2,$3,$4)
+         ON CONFLICT (album_id, song_id) DO UPDATE SET disc_number=EXCLUDED.disc_number, track_number=EXCLUDED.track_number`,
+        [albumId, songId, discNumber, trackNumber]);
+    } else {
+      await c.query(
+        `INSERT INTO album_tracks (album_id, song_id, disc_number, track_number)
+         SELECT $1, $2, $3, COALESCE(MAX(track_number), 0) + 1 FROM album_tracks WHERE album_id = $1 AND disc_number = $3
+         ON CONFLICT (album_id, song_id) DO NOTHING`,
+        [albumId, songId, discNumber]);
+    }
     await c.query('COMMIT');
     return { id: songId, slug: sg };
   } catch (e) {
