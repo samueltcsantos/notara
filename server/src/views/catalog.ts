@@ -81,7 +81,7 @@ export function pageWindow(page: number, pages: number): (number | null)[] {
   return out;
 }
 
-function pagination(page: number, pages: number, href: (p: number) => string): string {
+export function pagination(page: number, pages: number, href: (p: number) => string): string {
   if (pages <= 1) return '';
   const prev = page > 1
     ? `<a class="pg pg-nav" href="${href(page - 1)}" rel="prev"><span aria-hidden="true">‹</span> ${esc(t('pg.prev'))}</a>`

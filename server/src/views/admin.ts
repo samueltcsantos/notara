@@ -1,8 +1,8 @@
 import { artistAvatar, count, esc, flashHtml, page } from './layout.ts';
 import { t } from '../i18n/index.ts';
-import type { ArtistListItem } from '../services/artists.ts';
+import type { AdminArtistPage } from '../services/artists.ts';
 import { ALBUM_TYPES } from '../services/artists.ts';
-import { albumCover, albumType } from './catalog.ts';
+import { albumCover, albumType, pagination } from './catalog.ts';
 
 type Flash = { type: 'ok' | 'erro'; text: string };
 
@@ -22,13 +22,14 @@ function artistFields(a?: { name: string; country_code: string | null; bio: stri
     </div>`;
 }
 
-export function adminPage(artists: ArtistListItem[], q: string, flash?: Flash): string {
-  const needle = q.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const list = needle
-    ? artists.filter((a) => a.name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(needle))
-    : artists;
-  const semFoto = artists.filter((a) => !a.has_photo).length;
-  const rows = list.map((a) => `
+export function adminPage(d: AdminArtistPage, q: string, flash?: Flash): string {
+  const href = (p: number) => {
+    const s = new URLSearchParams();
+    if (q) s.set('q', q);
+    if (p > 1) s.set('pagina', String(p));
+    return `/admin${s.toString() ? `?${esc(s.toString())}` : ''}`;
+  };
+  const rows = d.items.map((a) => `
     <li class="admin-row">
       ${artistAvatar(a, 'row-avatar', 48)}
       <div class="row-main">
@@ -41,7 +42,7 @@ export function adminPage(artists: ArtistListItem[], q: string, flash?: Flash): 
 <header class="page-head">
   <p class="eyebrow">${esc(t('admin.eyebrow'))}</p>
   <h1>${esc(t('admin.title'))}</h1>
-  <p class="page-sub">${esc(t('admin.summary', { total: artists.length, noPhoto: semFoto }))}</p>
+  <p class="page-sub">${esc(t('admin.summary', { total: d.totalAll, noPhoto: d.noPhotoAll }))}${q ? ` · ${count('count.artists', d.total)}` : ''}</p>
 </header>
 ${flashHtml(flash)}
 <form class="hero-search page-search" action="/admin" method="get" role="search">
@@ -50,6 +51,7 @@ ${flashHtml(flash)}
   <button class="btn" type="submit">${esc(t('admin.filterBtn'))}</button>
 </form>
 <ul class="admin-list" aria-label="${esc(t('admin.list'))}">${rows || `<li class="empty-state">${esc(t('admin.none'))}</li>`}</ul>
+${pagination(d.page, d.pages, href)}
 
 <details class="form-box">
   <summary class="btn btn-ghost">${esc(t('admin.add'))}</summary>

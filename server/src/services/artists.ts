@@ -152,6 +152,34 @@ export async function listArtistsPage(opts: { letra: string | null; pais: 'BR' |
   return { items, total, page, pages, letters: letters.rows.map((r) => r.l as string) };
 }
 
+export const ADMIN_ARTISTS_PER_PAGE = 10;
+
+/** Lista do admin: filtro por nome (sem acento) e paginação no banco. */
+export async function listArtistsAdmin(opts: { q: string; page: number; perPage?: number }) {
+  const perPage = opts.perPage ?? ADMIN_ARTISTS_PER_PAGE;
+  const q = opts.q.trim().toLowerCase();
+  const params: unknown[] = [];
+  let where = '';
+  if (q) { params.push(`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`); where = `WHERE immutable_unaccent(lower(ar.name)) LIKE immutable_unaccent($1)`; }
+  const [cnt, all] = await Promise.all([
+    pool.query(`SELECT count(*)::int n FROM artists ar ${where}`, params),
+    pool.query(`SELECT count(*)::int total, count(*) FILTER (WHERE image_key IS NULL)::int no_photo FROM artists`),
+  ]);
+  const total: number = cnt.rows[0].n;
+  const pages = Math.max(1, Math.ceil(total / perPage));
+  const page = Math.min(Math.max(1, Math.floor(opts.page) || 1), pages);
+  const items = (await pool.query(
+    `SELECT ar.name, ar.slug, ar.country_code, ar.image_key IS NOT NULL has_photo, left(ar.image_sha256, 10) photo_v,
+            (SELECT count(*)::int FROM songs s WHERE s.primary_artist_id = ar.id) songs
+       FROM artists ar ${where}
+      ORDER BY lower(immutable_unaccent(ar.name)), ar.id
+      LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    [...params, perPage, (page - 1) * perPage],
+  )).rows as ArtistListItem[];
+  return { items, total, page, pages, totalAll: all.rows[0].total as number, noPhotoAll: all.rows[0].no_photo as number };
+}
+export type AdminArtistPage = Awaited<ReturnType<typeof listArtistsAdmin>>;
+
 export async function listArtists() {
   return (await pool.query(
     `SELECT ar.name, ar.slug, ar.country_code, ar.image_key IS NOT NULL has_photo, left(ar.image_sha256, 10) photo_v,

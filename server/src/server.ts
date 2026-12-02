@@ -8,7 +8,7 @@ import {
   loginBlocked, recordLoginFailure, purgeExpiredSessions,
 } from './services/sessions.ts';
 import {
-  createArtist, updateArtist, getArtistBySlug, listArtists, listArtistsPage, getArtistPhoto,
+  createArtist, updateArtist, getArtistBySlug, listArtists, listArtistsPage, listArtistsAdmin, getArtistPhoto,
   getAlbumsPage, getAlbum, updateAlbum, getAlbumCover,
   ValidationError, ConflictError, PHOTO_MAX_BYTES,
 } from './services/artists.ts';
@@ -323,7 +323,14 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: PHO
 app.get('/admin', requireAdmin(), wrap(async (req, res) => {
   const flash = req.query.ok ? { type: 'ok' as const, text: t('admin.saved', { slug: String(req.query.ok).slice(0, 120) }) }
     : isKey(req.query.erro) ? { type: 'erro' as const, text: t(req.query.erro) } : undefined;
-  res.send(adminPage(await listArtists(), String(req.query.q ?? '').slice(0, 100), flash));
+  const q = String(req.query.q ?? '').slice(0, 100);
+  const pagina = Number.parseInt(String(req.query.pagina ?? '1'), 10);
+  const d = await listArtistsAdmin({ q, page: Number.isFinite(pagina) ? pagina : 1 });
+  if (Number.isFinite(pagina) && pagina > d.pages) {
+    const s = new URLSearchParams(); if (q) s.set('q', q); if (d.pages > 1) s.set('pagina', String(d.pages));
+    return res.redirect(302, `/admin${s.toString() ? `?${s}` : ''}`);
+  }
+  res.send(adminPage(d, q, flash));
 }));
 
 app.post('/admin/artistas', requireAdmin(), upload.single('foto'), wrap(async (req, res) => {
