@@ -1,102 +1,252 @@
 import express from 'express';
+import multer from 'multer';
 import { join } from 'node:path';
 import { pool } from './db/pool.ts';
-import { esc, fmtDur, page } from './views/layout.ts';
+import { ensureAdminUser } from './services/auth.ts';
+import {
+  SESSION_COOKIE, SESSION_TTL_MS, checkCredentials, createSession, getSessionUser, destroySession,
+  loginBlocked, recordLoginFailure, purgeExpiredSessions,
+} from './services/sessions.ts';
+import {
+  createArtist, getArtistBySlug, listArtists, getDiscography, getArtistPhoto,
+  ValidationError, ConflictError, PHOTO_MAX_BYTES,
+} from './services/artists.ts';
+import { getSongLyrics, plainTextOf, lrcTextOf, downloadName } from './services/lyrics.ts';
+import { artistPage, songPage, homePage, searchPage } from './views/catalog.ts';
+import { adminPage } from './views/admin.ts';
+import { notFound, page, navHtml } from './views/layout.ts';
+import { loginPage } from './views/auth.ts';
 
 const app = express();
 app.disable('x-powered-by');
-app.use(express.static(join(import.meta.dirname, '..', 'public')));
-const SHOW_DRAFT = process.env.SHOW_DRAFT === 'true';
-const wrap = (fn: express.RequestHandler): express.RequestHandler => (req, res, next) => {
-  Promise.resolve(fn(req, res, next)).catch(next);
-};
-const notFound = (res: express.Response) => res.status(404).send(page('Não encontrado', '<h1>Não encontrado</h1>'));
-const NORM = (c: string) => `immutable_unaccent(lower(${c}))`;
+app.use((_req, res, next) => {
+  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+app.use(express.urlencoded({ extended: false, limit: '10kb' }));
+app.use(express.static(join(import.meta.dirname, '..', 'public'), { maxAge: '1h' }));
+
+// Usuário da sessão (cookie HttpOnly). Falha de banco aqui vira "sem sessão", não derruba a página.
+function cookieOf(req: express.Request, name: string): string | undefined {
+  const raw = req.headers.cookie ?? '';
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return undefined;
+}
+app.use((req, res, next) => {
+  const token = cookieOf(req, SESSION_COOKIE);
+  if (!token) { res.locals.user = null; return next(); }
+  getSessionUser(token)
+    .then((u) => {
+      res.locals.user = u ? { name: u.name, email: u.email, isAdmin: u.roles.includes('admin') } : null;
+      next();
+    })
+    .catch(() => { res.locals.user = null; next(); });
+});
+
+// Preenche o cabeçalho conforme a sessão (o marcador <!--NAV--> fica no layout).
+app.use((_req, res, next) => {
+  const send = res.send.bind(res) as (b?: unknown) => express.Response;
+  res.send = ((body?: unknown) => {
+    if (typeof body === 'string' && body.includes('<!--NAV-->')) {
+      body = body.replace('<!--NAV-->', navHtml(res.locals.user));
+    }
+    return send(body);
+  }) as typeof res.send;
+  next();
+});
+
+// CSRF: em POST, a origem (se enviada) precisa ser o próprio host. Somado ao SameSite=Lax do cookie.
+app.use((req, res, next) => {
+  if (req.method !== 'POST') return next();
+  const origin = req.headers.origin;
+  if (origin && req.headers.host && new URL(origin).host !== req.headers.host) {
+    return res.status(403).send(page('Recusado', '<section class="empty"><h1>Requisição recusada</h1></section>'));
+  }
+  next();
+});
+
+const wrap = (fn: express.RequestHandler): express.RequestHandler => (req, res, next) => { Promise.resolve(fn(req, res, next)).catch(next); };
+const SHOW_DRAFT = () => process.env.SHOW_DRAFT === 'true';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function search(q: string) {
   const p = [`%${q.trim().toLowerCase()}%`];
+  const N = (c: string) => `immutable_unaccent(lower(${c}))`;
   const [artists, albums, songs] = await Promise.all([
-    pool.query(`SELECT name, slug FROM artists WHERE ${NORM('name')} LIKE immutable_unaccent($1) ORDER BY name LIMIT 20`, p),
+    pool.query(`SELECT name, slug FROM artists WHERE ${N('name')} LIKE immutable_unaccent($1) ORDER BY name LIMIT 20`, p),
     pool.query(`SELECT al.title, al.slug, ar.name artist, ar.slug artist_slug FROM albums al JOIN artists ar ON ar.id=al.artist_id
-                WHERE ${NORM('al.title')} LIKE immutable_unaccent($1) ORDER BY al.title LIMIT 20`, p),
+                WHERE ${N('al.title')} LIKE immutable_unaccent($1) ORDER BY al.title LIMIT 20`, p),
     pool.query(`SELECT s.title, s.slug, ar.name artist, ar.slug artist_slug FROM songs s JOIN artists ar ON ar.id=s.primary_artist_id
-                WHERE ${NORM('s.title')} LIKE immutable_unaccent($1) ORDER BY s.title LIMIT 30`, p),
+                WHERE ${N('s.title')} LIKE immutable_unaccent($1) ORDER BY s.title LIMIT 30`, p),
   ]);
   return { artists: artists.rows, albums: albums.rows, songs: songs.rows };
 }
 
-app.get('/', wrap(async (_req, res) => {
-  const r = await pool.query(`SELECT ar.name, ar.slug, count(DISTINCT s.id)::int songs FROM artists ar
-    LEFT JOIN songs s ON s.primary_artist_id = ar.id GROUP BY ar.id ORDER BY ar.name`);
-  const items = r.rows.map((a) => `<li><a href="/artista/${esc(a.slug)}">${esc(a.name)}</a> <small>${a.songs} músicas</small></li>`).join('');
-  res.send(page('Letras de músicas', `<h1>Artistas</h1><ul class="grid">${items}</ul>`));
-}));
+// ---------- Público ----------
+app.get('/', wrap(async (_req, res) => res.send(homePage(await listArtists()))));
 
 app.get('/busca', wrap(async (req, res) => {
   const q = String(req.query.q ?? '').trim();
-  let body = '<h1>Busca</h1>';
-  if (q.length >= 2) {
-    const r = await search(q);
-    const sec = (t: string, li: string[]) => (li.length ? `<h2>${t}</h2><ul class="list">${li.join('')}</ul>` : '');
-    body += sec('Artistas', r.artists.map((a) => `<li><a href="/artista/${esc(a.slug)}">${esc(a.name)}</a></li>`));
-    body += sec('Álbuns', r.albums.map((a) => `<li><a href="/album/${esc(a.artist_slug)}/${esc(a.slug)}">${esc(a.title)}</a> <small>${esc(a.artist)}</small></li>`));
-    body += sec('Músicas', r.songs.map((s) => `<li><a href="/musica/${esc(s.artist_slug)}/${esc(s.slug)}">${esc(s.title)}</a> <small>${esc(s.artist)}</small></li>`));
-    if (!r.artists.length && !r.albums.length && !r.songs.length) body += '<p>Nada encontrado.</p>';
-  } else body += '<p>Digite ao menos 2 letras.</p>';
-  res.send(page('Busca', body, q));
+  res.send(searchPage(q, q.length >= 2 ? await search(q) : { artists: [], albums: [], songs: [] }));
 }));
 
 app.get('/artista/:slug', wrap(async (req, res) => {
-  const a = (await pool.query('SELECT id, name FROM artists WHERE slug=$1', [req.params.slug])).rows[0];
-  if (!a) return notFound(res);
-  const t = await pool.query(`SELECT al.id album_id, al.title album, al.slug album_slug, s.title, s.slug, s.duration_seconds, at.track_number
-    FROM albums al JOIN album_tracks at ON at.album_id=al.id JOIN songs s ON s.id=at.song_id
-    WHERE al.artist_id=$1 ORDER BY al.title, at.disc_number, at.track_number`, [a.id]);
-  const byAlbum = new Map<string, { title: string; slug: string; tracks: typeof t.rows }>();
-  for (const r of t.rows) {
-    if (!byAlbum.has(r.album_id)) byAlbum.set(r.album_id, { title: r.album, slug: r.album_slug, tracks: [] });
-    byAlbum.get(r.album_id)!.tracks.push(r);
-  }
-  const body = `<h1>${esc(a.name)}</h1>` + [...byAlbum.values()].map((al) =>
-    `<section><h2><a href="/album/${esc(req.params.slug)}/${esc(al.slug)}">${esc(al.title)}</a></h2><ol class="tracks">` +
-    al.tracks.map((s) => `<li><a href="/musica/${esc(req.params.slug)}/${esc(s.slug)}">${esc(s.title)}</a><small>${fmtDur(s.duration_seconds)}</small></li>`).join('') +
-    '</ol></section>').join('');
-  res.send(page(a.name, body));
+  const a = await getArtistBySlug(String(req.params.slug));
+  if (!a) return res.status(404).send(notFound('Artista'));
+  res.send(artistPage(a, await getDiscography(a.id)));
 }));
 
 app.get('/album/:artist/:album', wrap(async (req, res) => {
-  const al = (await pool.query(`SELECT al.id, al.title, ar.name artist FROM albums al JOIN artists ar ON ar.id=al.artist_id
-    WHERE ar.slug=$1 AND al.slug=$2`, [req.params.artist, req.params.album])).rows[0];
-  if (!al) return notFound(res);
-  const t = await pool.query(`SELECT s.title, s.slug, s.duration_seconds, at.track_number FROM album_tracks at
-    JOIN songs s ON s.id=at.song_id WHERE at.album_id=$1 ORDER BY at.disc_number, at.track_number`, [al.id]);
-  res.send(page(al.title, `<h1>${esc(al.title)}</h1><p><a href="/artista/${esc(req.params.artist)}">${esc(al.artist)}</a></p><ol class="tracks">` +
-    t.rows.map((s) => `<li><a href="/musica/${esc(req.params.artist)}/${esc(s.slug)}">${esc(s.title)}</a><small>${fmtDur(s.duration_seconds)}</small></li>`).join('') + '</ol>'));
+  const a = await getArtistBySlug(String(req.params.artist));
+  if (!a) return res.status(404).send(notFound('Álbum'));
+  const al = (await getDiscography(a.id)).find((x) => x.slug === req.params.album);
+  if (!al) return res.status(404).send(notFound('Álbum'));
+  res.send(artistPage(a, [al]));
 }));
 
 app.get('/musica/:artist/:song', wrap(async (req, res) => {
-  const s = (await pool.query(`SELECT s.id, s.title, ar.name artist FROM songs s JOIN artists ar ON ar.id=s.primary_artist_id
-    WHERE ar.slug=$1 AND s.slug=$2`, [req.params.artist, req.params.song])).rows[0];
-  if (!s) return notFound(res);
-  const alb = (await pool.query('SELECT al.title, al.slug FROM album_tracks at JOIN albums al ON al.id=at.album_id WHERE at.song_id=$1 LIMIT 1', [s.id])).rows[0];
-  const ly = (await pool.query(`SELECT plain_text, synced_text FROM lyrics WHERE song_id=$1 ${SHOW_DRAFT ? '' : "AND editorial_status='published'"}
-    ORDER BY version_number DESC LIMIT 1`, [s.id])).rows[0];
-  let text = ly?.plain_text as string | undefined;
-  if (!text && ly?.synced_text) text = String(ly.synced_text).replace(/^\[[^\]]*\]\s?/gm, '');
-  const body = `<h1>${esc(s.title)}</h1><p><a href="/artista/${esc(req.params.artist)}">${esc(s.artist)}</a>` +
-    (alb ? ` · <a href="/album/${esc(req.params.artist)}/${esc(alb.slug)}">${esc(alb.title)}</a>` : '') + '</p>' +
-    (text ? `<pre class="lyrics">${esc(text)}</pre>` : '<p>Letra ainda não disponível.</p>');
-  res.send(page(`${s.title} — ${s.artist}`, body));
+  const r = await pool.query(
+    `SELECT s.id, s.title, s.slug, ar.name artist_name, ar.slug artist_slug FROM songs s
+       JOIN artists ar ON ar.id = s.primary_artist_id WHERE ar.slug = $1 AND s.slug = $2`,
+    [req.params.artist, req.params.song],
+  );
+  const s = r.rows[0];
+  if (!s) return res.status(404).send(notFound('Música'));
+  const alb = (await pool.query(
+    'SELECT al.title, al.slug FROM album_tracks at JOIN albums al ON al.id = at.album_id WHERE at.song_id = $1 LIMIT 1', [s.id])).rows[0];
+  const ly = await getSongLyrics(s.id);
+  res.send(songPage(s.artist_slug, s.artist_name, { id: s.id, title: s.title, slug: s.slug }, alb ?? null, ly?.content ?? null));
 }));
+
+// Foto: proxy (bucket privado). Cache curto e imutável: o nome do objeto é o sha256.
+app.get('/media/artistas/:slug/foto', wrap(async (req, res) => {
+  const a = await getArtistBySlug(String(req.params.slug));
+  if (!a?.image_key || !a.image_mime) return res.status(404).end();
+  res.type(a.image_mime).set('Cache-Control', 'public, max-age=86400').send(await getArtistPhoto(a.image_key));
+}));
+
+// Letra para o painel (JSON), mesmo gate de rascunho da página.
+app.get('/api/v1/songs/:id/lyrics', wrap(async (req, res) => {
+  if (!UUID.test(req.params.id)) return res.status(400).json({ error: 'id inválido' });
+  const ly = await getSongLyrics(req.params.id);
+  if (!ly) return res.status(404).json({ error: 'letra indisponível' });
+  res.set('Cache-Control', 'private, max-age=300').json({
+    songId: ly.songId, plain: plainTextOf(ly.content), synced: lrcTextOf(ly.content),
+  });
+}));
+
+// Download: .txt (texto) ou .lrc (sincronizada). Quando não há LRC, responde 404 em vez de inventar tempos.
+app.get(/^\/download\/letra\/([0-9a-f-]{36})\.(txt|lrc)$/i, wrap(async (req, res) => {
+  const id = req.params[0]!;
+  const ext = req.params[1]!.toLowerCase() as 'txt' | 'lrc';
+  if (!UUID.test(id)) return res.status(400).end();
+  const ly = await getSongLyrics(id);
+  if (!ly) return res.status(404).end();
+  const text = ext === 'lrc' ? lrcTextOf(ly.content) : plainTextOf(ly.content);
+  if (!text) return res.status(404).type('text').send('Esta letra não tem versão ' + ext.toUpperCase() + '.');
+  res.attachment(downloadName(ly.artistName, ly.songTitle, ext));
+  res.set('Content-Type', 'text/plain; charset=utf-8').send(text + '\n');
+}));
+
+app.get('/health', wrap(async (_req, res) => { await pool.query('SELECT 1'); res.json({ ok: true }); }));
 
 app.get('/api/v1/search', wrap(async (req, res) => {
   const q = String(req.query.q ?? '').trim();
   res.json(q.length >= 2 ? await search(q) : { artists: [], albums: [], songs: [] });
 }));
-app.get('/health', wrap(async (_req, res) => { await pool.query('SELECT 1'); res.json({ ok: true }); }));
+
+// ---------- Login / sessão ----------
+const isHttps = (req: express.Request) => process.env.NODE_ENV === 'production' || req.headers['x-forwarded-proto'] === 'https';
+const safeNext = (n: unknown): string => {
+  const v = typeof n === 'string' ? n : '';
+  return v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/\\') ? v : '/admin';
+};
+
+app.get('/entrar', (req, res) => {
+  if (res.locals.user) return res.redirect(303, safeNext(req.query.next));
+  res.send(loginPage({ next: safeNext(req.query.next) }));
+});
+
+app.post('/entrar', wrap(async (req, res) => {
+  const email = String(req.body.email ?? '').trim().slice(0, 200);
+  const password = String(req.body.password ?? '').slice(0, 200);
+  const next = safeNext(req.body.next);
+  const key = `${req.ip}|${email.toLowerCase()}`;
+  const fail = (msg: string, status = 401) => res.status(status).send(loginPage({ next, email, error: msg }));
+
+  if (loginBlocked(key)) return fail('Muitas tentativas. Aguarde 15 minutos e tente de novo.', 429);
+  if (!email || !password) return fail('Informe e-mail e senha.', 400);
+
+  const user = await checkCredentials(email, password);
+  if (!user) {
+    recordLoginFailure(key);
+    return fail('E-mail ou senha inválidos.');
+  }
+  const token = await createSession(user.id, req.ip ?? null, req.headers['user-agent'] ?? null);
+  const secure = isHttps(req) ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}${secure}`);
+  res.redirect(303, next);
+}));
+
+app.post('/sair', wrap(async (req, res) => {
+  await destroySession(cookieOf(req, SESSION_COOKIE));
+  const secure = isHttps(req) ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+  res.redirect(303, '/');
+}));
+
+// ---------- Admin (exige sessão com papel admin) ----------
+function requireAdmin(): express.RequestHandler {
+  return (req, res, next) => {
+    if (res.locals.user?.isAdmin) return next();
+    res.redirect(303, `/entrar?next=${encodeURIComponent(req.originalUrl)}`);
+  };
+}
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: PHOTO_MAX_BYTES, files: 1 } });
+
+app.get('/admin', requireAdmin(), wrap(async (req, res) => {
+  const flash = req.query.ok ? { type: 'ok' as const, text: `Artista “${String(req.query.ok)}” cadastrado.` }
+    : req.query.erro ? { type: 'erro' as const, text: String(req.query.erro) } : undefined;
+  res.send(adminPage(await listArtists(), flash));
+}));
+
+app.post('/admin/artistas', requireAdmin(), upload.single('foto'), wrap(async (req, res) => {
+  const body = req.body as Record<string, string | undefined>;
+  try {
+    const r = await createArtist({
+      name: body.name ?? '',
+      bio: body.bio ?? null,
+      countryCode: body.country_code ?? null,
+      photo: req.file ? { buffer: req.file.buffer } : null,
+    });
+    return res.redirect(303, `/admin?ok=${encodeURIComponent(r.slug)}`);
+  } catch (e) {
+    if (e instanceof ValidationError || e instanceof ConflictError) {
+      return res.redirect(303, `/admin?erro=${encodeURIComponent(e.message)}`);
+    }
+    throw e;
+  }
+}));
+
+// Multer: erro de tamanho/arquivo vira resposta amigável.
+app.use((err: Error & { code?: string }, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err.code === 'LIMIT_FILE_SIZE') return res.redirect(303, `/admin?erro=${encodeURIComponent('Foto acima de 5 MB.')}`);
+  next(err);
+});
 
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error(err); res.status(500).send(page('Erro', '<h1>Erro interno</h1>'));
+  console.error('[erro]', err.name); // sem stack/detalhes ao cliente
+  res.status(500).send(page('Erro', '<section class="empty"><h1>Erro interno</h1><p><a href="/">Voltar ao início</a></p></section>'));
 });
+
+// ---------- Boot ----------
 const port = Number(process.env.PORT ?? 3000);
+await ensureAdminUser();
+await purgeExpiredSessions();
 app.listen(port, () => console.log(`Notara em http://localhost:${port}`));

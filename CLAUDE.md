@@ -29,7 +29,9 @@ Segredos: criar `.gitignore` com `.env`, `dump/`, `work/` antes de qualquer `git
 
 **D1 — Spaces primeiro, API depois.** Um script de ingestão (não a API) move/organiza os dados no Spaces e gera um **manifest**. A API apenas lê o manifest e registra/indexa no MongoDB. Assim a API nunca toca binários/letras e o upload é retomável e independente.
 
-**D2 — MongoDB (pedido do usuário) em vez de PostgreSQL (SKILL.md §4).** Divergência consciente: SKILL.md prevê PostgreSQL/Prisma. Adotamos MongoDB para a ingestão; o modelo de domínio do SKILL.md (artists, albums, songs, lyrics, assets, rights) é mantido como coleções. **Confirmar com o usuário se MongoDB substitui PostgreSQL em todo o projeto** (afeta Prisma, migrations, busca `pg_trgm/unaccent`). Busca sem acento: campos `*_norm` + índices de texto / Atlas Search.
+**D2 — RESOLVIDO (2026-12-01): PostgreSQL.** O usuário confirmou Postgres (SKILL.md §4); MongoDB descartado. Histórico abaixo.
+
+(Texto original, superado:) **D2 — MongoDB (pedido do usuário) em vez de PostgreSQL (SKILL.md §4).** Divergência consciente: SKILL.md prevê PostgreSQL/Prisma. Adotamos MongoDB para a ingestão; o modelo de domínio do SKILL.md (artists, albums, songs, lyrics, assets, rights) é mantido como coleções. **Confirmar com o usuário se MongoDB substitui PostgreSQL em todo o projeto** (afeta Prisma, migrations, busca `pg_trgm/unaccent`). Busca sem acento: campos `*_norm` + índices de texto / Atlas Search.
 
 **D3 — Letras no Spaces, nunca no MongoDB** (SKILL.md regra 5). Mongo guarda metadados + `object_key` + checksum. `plain_text_search` fica **vazio** até haver licença.
 
@@ -46,6 +48,15 @@ Letras idênticas deduplicam pelo hash. Rights/takedown por objeto continua poss
 **D6 — Um objeto por letra (não pacotes).** Simples para URL assinada, offline/PWA e takedown. Custo: milhões de PUTs → throttle ~100 req/s (limite do Spaces ~750 req/s por bucket). **Revisar na Etapa 1** depois de contar linhas: se >30 M objetos, avaliar pacotes de ~64 MB com índice de offsets.
 
 **D7 — Stack do script:** Node 22 + TypeScript (alinhado ao SKILL.md), `better-sqlite3` (leitura), `@aws-sdk/client-s3` + `@aws-sdk/lib-storage` (S3-compatível), `zod`, `p-limit`. Código em `server/scripts/ingest/`. Checkpoint em SQLite local (`work/ingest-state.sqlite`).
+
+## 3.1 Status de implementação (2026-12-02)
+
+- **Postgres:** migrations `001`–`003` em `server/migrations/`. Letras **não** ficam mais no banco: `lyrics` guarda `content_key`/`content_url`/`content_sha256` (link ao objeto no Spaces).
+- **Admin:** usuário `ADMIN_EMAIL` / `ADMIN_PASSWORD` (variáveis de ambiente, nunca no git) é criado/atualizado **no boot** (`ensureAdminUser`, idempotente), com hash `scrypt`. O painel `/admin` usa Basic Auth contra esse usuário.
+- **Spaces:** adapter `server/src/storage/spaces.ts` validado (put/head/get/delete em `notara/_test/`). Piloto **Legião Urbana**: 20 letras em `notara/_test/lyrics/v1/…` + manifesto (`notara/_test/manifests/…`), reexecução = 20 puladas.
+- **Pendente (bloqueio):** o banco `notara` **não existe** no Postgres local e o usuário `admin` não é superusuário. Um superusuário precisa criar: `CREATE DATABASE notara OWNER admin;`. Depois: `npm run migrate` e `npm run register:manifest -- ../work/manifests/legiao-urbana.ndjson`.
+- **Testes:** `npm test` (unitários); validação de ponta a ponta feita em Postgres 16 descartável (Docker) — rotas, download, foto, cadastro, auth.
+- **Próximo:** aprovação do usuário antes de ingerir mais artistas (regra do GUIA §4).
 
 ## 4. Problema do disco — escolher UMA opção (decisão pendente)
 
