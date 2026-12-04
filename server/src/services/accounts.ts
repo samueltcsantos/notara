@@ -1,7 +1,6 @@
 // Contas: cadastro público, gestão pelo administrador e ajuste manual de créditos.
 import { pool } from '../db/pool.ts';
 import { hashPassword, normalizeEmail } from './auth.ts';
-import { TERMS_VERSION } from '../config/billing.ts';
 
 export class AccountError extends Error {
   constructor(message: string, public readonly status = 400) {
@@ -11,28 +10,6 @@ export class AccountError extends Error {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, max) : '');
-
-/** Cadastro público. Exige aceite explícito dos Termos (versão registrada). */
-export async function signUp(input: { name: unknown; email: unknown; password: unknown; acceptTerms: unknown }): Promise<{ id: string }> {
-  const name = clean(input.name, 120);
-  const email = normalizeEmail(clean(input.email, 200));
-  const password = typeof input.password === 'string' ? input.password.slice(0, 200) : '';
-  if (!name) throw new AccountError('Informe seu nome.');
-  if (!EMAIL_RE.test(email)) throw new AccountError('Informe um e-mail válido.');
-  if (password.length < 8) throw new AccountError('A senha precisa ter pelo menos 8 caracteres.');
-  if (input.acceptTerms !== 'on' && input.acceptTerms !== true) throw new AccountError('Para criar a conta, aceite os Termos de Serviço e a Política de Privacidade.');
-
-  const exists = await pool.query('SELECT 1 FROM users WHERE email = $1', [email]);
-  if (exists.rowCount) throw new AccountError('Já existe uma conta com este e-mail. Entre com sua senha.', 409);
-
-  const r = await pool.query<{ id: string }>(
-    `INSERT INTO users (name, email, password_hash, status, terms_version, terms_accepted_at)
-     VALUES ($1,$2,$3,'active',$4, now()) RETURNING id`,
-    [name, email, await hashPassword(password), TERMS_VERSION],
-  );
-  await pool.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, 'api_developer') ON CONFLICT DO NOTHING`, [r.rows[0]!.id]);
-  return { id: r.rows[0]!.id };
-}
 
 // ---------- Administração ----------
 export interface UserFilter { q?: string; status?: string; page: number; size: number }

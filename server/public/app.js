@@ -2,6 +2,32 @@
 (function () {
   'use strict';
 
+  // Textos traduzidos vêm do servidor em <body data-i18n="{...}">; o português é o fallback.
+  var MSG = {
+    'lyrics.loading': 'Carregando letra…', 'lyrics.unavailable': 'Letra ainda não disponível.',
+    'lyrics.noSynced': 'Esta letra não tem versão sincronizada.', 'lyrics.loadError': 'Não foi possível carregar a letra. Tente de novo.',
+    'lyrics.nothingToCopy': 'Nada para copiar.', 'lyrics.copied': 'Copiado!', 'lyrics.copyFailed': 'Não foi possível copiar',
+    'lyrics.copiedStatus': 'Letra copiada.', 'lyrics.copyManual': 'Copie manualmente.'
+  };
+  try {
+    var fromServer = JSON.parse(document.body.getAttribute('data-i18n') || '{}');
+    for (var k in fromServer) { if (Object.prototype.hasOwnProperty.call(fromServer, k)) MSG[k] = fromServer[k]; }
+  } catch (e) { /* mantém o padrão */ }
+
+  // ---- Menu de idioma: fecha ao clicar fora ou com Esc ----
+  document.addEventListener('click', function (ev) {
+    document.querySelectorAll('details[data-lang-menu][open]').forEach(function (d) {
+      if (!d.contains(ev.target)) d.removeAttribute('open');
+    });
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape') return;
+    document.querySelectorAll('details[data-lang-menu][open]').forEach(function (d) {
+      d.removeAttribute('open');
+      var s = d.querySelector('summary'); if (s) s.focus();
+    });
+  });
+
   // ---- Tema ----
   var root = document.documentElement;
   document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
@@ -43,8 +69,8 @@
   function fill(panel, data) {
     var texto = panel.querySelector('[data-pane="texto"]');
     var lrc = panel.querySelector('[data-pane="lrc"]');
-    texto.textContent = data.plain || 'Letra ainda não disponível.';
-    lrc.textContent = data.synced || 'Esta letra não tem versão sincronizada.';
+    texto.textContent = data.plain || MSG['lyrics.unavailable'];
+    lrc.textContent = data.synced || MSG['lyrics.noSynced'];
     panel.setAttribute('data-loaded', '1');
   }
   function setStatus(panel, msg) {
@@ -55,7 +81,7 @@
     if (panel.getAttribute('data-loaded') === '1' || panel.getAttribute('data-loading') === '1') return;
     var id = panel.getAttribute('data-song-id');
     panel.setAttribute('data-loading', '1');
-    setStatus(panel, 'Carregando letra…');
+    setStatus(panel, MSG['lyrics.loading']);
     fetch('/dados/letra/' + encodeURIComponent(id), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
       .then(function (r) {
         if (r.status === 404) { fill(panel, {}); setStatus(panel, ''); return null; }
@@ -63,7 +89,7 @@
         return r.json();
       })
       .then(function (data) { if (data) { fill(panel, data); setStatus(panel, ''); } })
-      .catch(function () { setStatus(panel, 'Não foi possível carregar a letra. Tente de novo.'); })
+      .catch(function () { setStatus(panel, MSG['lyrics.loadError']); })
       .finally(function () { panel.removeAttribute('data-loading'); });
   }
   document.querySelectorAll('details.track').forEach(function (d) {
@@ -77,14 +103,14 @@
     if (!panel) return;
     var visible = panel.querySelector('[role="tabpanel"]:not([hidden])');
     var text = visible ? visible.textContent.trim() : '';
-    if (!text || text === 'Letra ainda não disponível.' || text === 'Esta letra não tem versão sincronizada.') {
-      setStatus(panel, 'Nada para copiar.');
+    if (!text || text === MSG['lyrics.unavailable'] || text === MSG['lyrics.noSynced']) {
+      setStatus(panel, MSG['lyrics.nothingToCopy']);
       return;
     }
     var done = function (ok) {
       var old = btn.textContent;
-      btn.textContent = ok ? 'Copiado!' : 'Não foi possível copiar';
-      setStatus(panel, ok ? 'Letra copiada.' : 'Copie manualmente.');
+      btn.textContent = ok ? MSG['lyrics.copied'] : MSG['lyrics.copyFailed'];
+      setStatus(panel, ok ? MSG['lyrics.copiedStatus'] : MSG['lyrics.copyManual']);
       setTimeout(function () { btn.textContent = old; }, 1800);
     };
     if (navigator.clipboard && window.isSecureContext) {
@@ -108,7 +134,7 @@
     if (!p.closest('details')) loadPanel(p);
   });
 
-  // ---- Copiar valor de um campo (chave de API, código Pix) ----
+  // ---- Copiar o valor de um campo (chave de API, código Pix) ----
   function copyFrom(btn) {
     var field = document.getElementById(btn.getAttribute('data-target'));
     if (!field) return;

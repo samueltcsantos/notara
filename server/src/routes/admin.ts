@@ -1,47 +1,21 @@
-// Administração (exige sessão com papel admin): artistas (já existia), usuários, créditos e pagamentos.
+// Administração de usuários, créditos e pagamentos (exige papel admin). Artistas ficam em app.ts.
 import express from 'express';
-import multer from 'multer';
 import { wrap, requireAdmin, flashFrom, pageParam } from '../http.ts';
-import { createArtist, listArtists, PHOTO_MAX_BYTES, ValidationError, ConflictError } from '../services/artists.ts';
 import {
   adminAdjustCredits, adminCreateUser, adminGetUser, adminListUsers, adminRevokeUserKeys, adminSetStatus, AccountError,
 } from '../services/accounts.ts';
 import { adminListPayments, adminSyncPayment, paymentTotals, PaymentError } from '../services/payments.ts';
-import { adminPage } from '../views/admin.ts';
 import { adminPaymentsPage, adminUserDetailPage, adminUsersPage } from '../views/admin-users.ts';
 import { fmtInt } from '../config/billing.ts';
 
 export const adminRouter = express.Router();
 adminRouter.use(requireAdmin());
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: PHOTO_MAX_BYTES, files: 1 } });
+const actor = (res: express.Response): string => res.locals.user.id as string;
 const back = (res: express.Response, path: string, msg: { ok?: string; erro?: string }) => {
   const qs = msg.ok ? `ok=${encodeURIComponent(msg.ok)}` : `erro=${encodeURIComponent(msg.erro ?? 'Algo deu errado.')}`;
   res.redirect(303, `${path}?${qs}`);
 };
-const actor = (res: express.Response): string => res.locals.user.id as string;
-
-// ---- Artistas (como antes) ----
-adminRouter.get('/', wrap(async (req, res) => {
-  const flash = flashFrom(req.query as Record<string, unknown>);
-  res.send(adminPage(await listArtists(), flash));
-}));
-
-adminRouter.post('/artistas', upload.single('foto'), wrap(async (req, res) => {
-  const body = req.body as Record<string, string | undefined>;
-  try {
-    const r = await createArtist({
-      name: body.name ?? '',
-      bio: body.bio ?? null,
-      countryCode: body.country_code ?? null,
-      photo: req.file ? { buffer: req.file.buffer } : null,
-    });
-    return res.redirect(303, `/admin?ok=${encodeURIComponent(`Artista “${r.slug}” cadastrado.`)}`);
-  } catch (e) {
-    if (e instanceof ValidationError || e instanceof ConflictError) return back(res, '/admin', { erro: e.message });
-    throw e;
-  }
-}));
 
 // ---- Usuários ----
 adminRouter.get('/usuarios', wrap(async (req, res) => {

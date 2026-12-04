@@ -70,6 +70,46 @@ export async function ensureAdminUser(env: NodeJS.ProcessEnv = process.env): Pro
   }
 }
 
+export class SignupError extends Error {}
+
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+
+/** Valida os dados de cadastro (puro, testável). Lança SignupError com mensagem para o usuário. */
+export function validateSignup(input: { name: string; email: string; password: string; confirm: string }) {
+  const name = input.name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80);
+  const email = normalizeEmail(input.email);
+  if (name.length < 2) throw new SignupError('err.name');
+  if (!EMAIL_RE.test(email) || email.length > 200) throw new SignupError('err.email');
+  if (input.password.length < 8) throw new SignupError('err.passwordShort');
+  if (input.password.length > 200) throw new SignupError('err.passwordLong');
+  if (input.password !== input.confirm) throw new SignupError('err.passwordMismatch');
+  return { name, email, password: input.password };
+}
+
+/** Cadastro público: cria usuário comum (papel "user"). Nunca concede admin. */
+export async function registerUser(input: { name: string; email: string; password: string; confirm: string }, termsVersion: string): Promise<{ id: string }> {
+  const v = validateSignup(input);
+  const hash = await hashPassword(v.password);
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const r = await c.query(
+      `INSERT INTO users (name, email, password_hash, status, terms_version, terms_accepted_at) VALUES ($1,$2,$3,'active',$4, now())
+       ON CONFLICT (email) DO NOTHING RETURNING id`,
+      [v.name, v.email, hash, termsVersion],
+    );
+    if (!r.rowCount) throw new SignupError('err.emailTaken');
+    await c.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, 'user')`, [r.rows[0].id]);
+    await c.query('COMMIT');
+    return { id: r.rows[0].id };
+  } catch (e) {
+    await c.query('ROLLBACK');
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
 /** Autentica por e-mail/senha e exige papel admin. Não revela se o e-mail existe. */
 export async function authenticateAdmin(email: string, password: string): Promise<boolean> {
   const r = await pool.query(

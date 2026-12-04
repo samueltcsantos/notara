@@ -78,9 +78,9 @@ if (!TEST_DB) {
     fetch(base + '/api/v1' + path, { headers: key ? { authorization: `Bearer ${key}` } : {} });
 
   test('cadastro exige aceite dos Termos e cria sessão', async () => {
-    const sem = await post('/cadastrar', { name: 'Dev', email: devEmail, password: devPass });
+    const sem = await post('/cadastrar', { name: 'Dev', email: devEmail, password: devPass, confirm: devPass });
     assert.equal(sem.status, 400);
-    const ok = await post('/cadastrar', { name: 'Dev Teste', email: devEmail, password: devPass, accept_terms: 'on' });
+    const ok = await post('/cadastrar', { name: 'Dev Teste', email: devEmail, password: devPass, confirm: devPass, accept_terms: 'on' });
     assert.equal(ok.status, 303);
     devCookie = cookieFrom(ok);
     assert.match(devCookie, /^notara_sid=/);
@@ -100,7 +100,7 @@ if (!TEST_DB) {
   test('chave: criada uma vez, texto mostrado na resposta, guardada só como hash', async () => {
     const r = await post('/desenvolvedor/chaves', { name: 'app-teste' }, devCookie);
     assert.equal(r.status, 200);
-    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.match(r.headers.get('cache-control') ?? '', /no-store/);
     const html = await r.text();
     const m = html.match(/value="(nt_[A-Za-z0-9_-]{30,})"/);
     assert.ok(m, 'chave aparece na resposta');
@@ -208,7 +208,7 @@ if (!TEST_DB) {
   });
 
   test('admin: entra, lança crédito com motivo e recusa saldo negativo', async () => {
-    const login = await post('/entrar', { email: 'admin-teste@exemplo.com', password: 'senha-admin-teste', next: '' });
+    const login = await post('/entrar', { email: 'admin-teste@exemplo.com', password: 'senha-admin-teste', next: '/admin' });
     assert.equal(login.status, 303);
     assert.equal(login.headers.get('location'), '/admin');
     adminCookie = cookieFrom(login);
@@ -316,7 +316,7 @@ if (!TEST_DB) {
     assert.match(det, /Extrato de créditos/);
     assert.match(det, /Ajuste manual/);
     // Usuário comum não entra na administração.
-    assert.equal((await get('/admin/usuarios', { cookie: devCookie })).status, 303);
+    assert.equal((await get('/admin/usuarios', { cookie: devCookie })).status, 403);
   });
 
   test('limite de taxa: 1000 por minuto por chave, com janela deslizante', () => {

@@ -40,10 +40,10 @@ check_env() {
     echo "ERRO: faltam no server/.env: ${missing[*]}" >&2
     exit 1
   fi
-  # Produção nunca mostra letras em rascunho (direitos desconhecidos; SKILL.md regra 7).
+  # SHOW_DRAFT=true exibe publicamente letras em rascunho (direitos desconhecidos; SKILL.md regra 7).
+  # Decisão do responsável pelo produto (2026-12-02): permitido em produção, com aviso no log do deploy.
   if [ "$(env_value SHOW_DRAFT)" = "true" ]; then
-    echo "ERRO: SHOW_DRAFT=true não pode ir para produção (letras sem licença confirmada)." >&2
-    exit 1
+    echo "AVISO: SHOW_DRAFT=true — letras sem licença confirmada estão sendo exibidas publicamente." >&2
   fi
   local pw; pw="$(env_value ADMIN_PASSWORD)"
   if [ "${#pw}" -lt 8 ]; then
@@ -71,7 +71,13 @@ main() {
   cd "$APP_DIR"
 
   echo "==> [1/5] Atualizando o código"
+  local before; before="$(git rev-parse HEAD:deploy.sh)"
   git pull --rebase
+  # O bash já carregou este arquivo: se o pull trouxe um deploy.sh novo, reexecuta a versão nova (uma vez).
+  if [ -z "${NOTARA_DEPLOY_REEXEC:-}" ] && [ "$(git rev-parse HEAD:deploy.sh)" != "$before" ]; then
+    echo "==> deploy.sh mudou no pull; reiniciando com a versão nova"
+    NOTARA_DEPLOY_REEXEC=1 exec bash "$APP_DIR/deploy.sh" "$@"
+  fi
 
   echo "==> [2/5] Conferindo o server/.env"
   check_env

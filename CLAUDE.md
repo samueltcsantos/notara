@@ -207,3 +207,53 @@ Coleções (todas com `createdAt/updatedAt`, `_id` ObjectId + `uuid` público qu
 - TypeScript strict, ESLint, testes proporcionais ao risco; nunca declarar etapa concluída sem rodar testes/comandos correspondentes.
 - Scripts de ingestão idempotentes, com `--dry-run` e logs JSON sem segredos nem letras.
 - Não alterar o `.env` real; novas variáveis entram primeiro no `.env.example` (sem valores).
+
+## 8. UI (padrão OTUNAC, aplicado em 2026-12-02)
+
+- CSS único em `server/public/style.css` (tokens em `:root`, claro/escuro). Zero `style=""` inline. Mudou o CSS/JS → subir `?v=` em `views/layout.ts`.
+- Celular (`max-width: 767.98px`): barra inferior fixa (Início, Artistas, Buscar, Conta/Entrar) com `aria-current`; o topo esconde a navegação e os botões `.hide-mobile`. Alvos ≥ 44px, inputs 16px, `min-width: 0` em itens de flex/grid, títulos longos com reticências.
+- Marcadores do layout preenchidos por sessão em `fillNav` (`<!--NAV-->`, `<!--ACCT:x-->`, `<!--ADMINONLY-->…<!--/ADMINONLY-->`). HTML com sessão sai com `Cache-Control: private, no-store`.
+- Contas: `/cadastrar` cria usuário com papel `user` (nunca admin); `/conta`; usuário logado sem admin em `/admin` recebe 403 (sem loop de login).
+- Admin edita artista em `/admin/artistas/:slug/editar` (nome, país, bio, trocar/remover foto). **O slug não muda ao renomear.** A URL da foto leva `?v=<sha>` para não servir cache antigo.
+- Verificação visual: scripts da skill `ui-mobile-otunac` (Playwright num venv no scratchpad), 1366px e 390px. No Git Bash, rodar com `MSYS_NO_PATHCONV=1`; testar envio de texto acentuado pelo navegador, não pelo curl do Windows (manda ANSI).
+- **Decisão (2026-12-02): `SHOW_DRAFT=true` é permitido em produção** por escolha do responsável pelo produto. Letras `rights=unknown/draft` ficam visíveis ao público; o `deploy.sh` só avisa no log, e o rodapé informa a origem (LRCLIB) e o pedido de remoção. Risco de direitos autorais (SKILL.md regras 7–8) aceito conscientemente; reavaliar com assessoria jurídica.
+
+## 9. Internacionalização (2026-12-02)
+
+- Idiomas: `pt` (padrão), `en`, `es`, `tl` (Tagalog), `ceb` (Bisaya/Cebuano). Dicionários em `server/src/i18n/locales/*.ts`; **`pt.ts` é a fonte** e os demais são `Record<Key, string>` (não compila se faltar chave). O teste `i18n: todo idioma…` confere variáveis `{x}` e plural `singular|plural`.
+- Escolha: `?lang=xx` (grava cookie) > cookie `notara_lang` > `Accept-Language` (`fil` → `tl`) > `pt`. Troca pelo seletor do topo (`/idioma?l=xx&volta=/caminho`, só caminhos internos) ou na página `/conta`.
+- Uso: `t('chave', { var })` e `tn('count.songs', n)` (ou `count()` nas views). O idioma da requisição vem de `AsyncLocalStorage` (middleware em `server.ts`). Textos do JS do navegador vão em `<body data-i18n>` (`jsMessages()`).
+- Erros de serviço (`ValidationError`, `SignupError`, `ConflictError`) usam **chaves** (`err.*`); a UI traduz. A API de ingestão responde em português (`tIn('pt', …)`). Mensagens de erro vindas da query string só aparecem se forem chaves conhecidas (`isKey`).
+- Conteúdo do catálogo (nomes, títulos, letras, biografias) **não** é traduzido. Tagalog e Bisaya precisam de revisão por falante nativo.
+
+## 10. Discografia paginada e capa do álbum (2026-12-02)
+
+- Página do artista: **10 álbuns por página** (`?pagina=N`, além da última redireciona), ordenados por nº de faixas (maiores primeiro) e título. Cada álbum mostra só as **10 primeiras faixas** + link "Ver as N músicas do álbum"; a lista completa fica em `/album/:artista/:album`. Serviço: `getAlbumsPage` / `getAlbum` em `services/artists.ts` (constantes `ALBUMS_PER_PAGE`, `TRACKS_PREVIEW`).
+- Capa: migration `005_capa_album.sql` (`albums.cover_key/url/sha256/mime`). Objeto em `notara/albums/v1/{sha256}.{ext}` (mesma validação da foto do artista: JPEG/PNG/WebP por magic bytes, até 5 MB), servido por proxy em `/media/albuns/:id/capa?v=<sha>`. Sem capa, mostra a inicial do título.
+- Admin edita álbum em `/admin/album/:artista/:album/editar` (título, tipo, enviar/trocar/remover capa). **O slug não muda.** Link "Editar álbum" aparece (só para admin) na página do artista e na do álbum.
+
+## 11. Importação completa — todas as músicas dos 500 artistas (plano em etapas)
+
+**Fonte:** `work/full_catalog.py --all` (57 min, já rodado) gerou `work/full/<slug>.csv`: **159.748 músicas, 45.922 álbuns** (mediana 245 músicas/artista; 13 artistas com mais de 1.000). Regras de dedup/título/álbum no docstring do script. Músicas que já estavam no recorte de 20 mantêm `lrclib_track_id`, título e álbum, então o reenvio **atualiza** em vez de duplicar.
+
+**Envio:** sempre pela API REST (`import-artist.ts --full`), nunca direto no banco. Sem `trackNumber`: o servidor põe música nova no fim do álbum e mantém a posição das existentes; lock por artista (`SELECT … FOR UPDATE`) permite `--concurrency 4`. Retry com backoff cobre reinício do servidor no deploy. Reexecutar é idempotente.
+
+**Piloto em produção (2026-12-02, aprovado para avaliação):** Legião Urbana 131 músicas/30 álbuns em 12 s; Engenheiros do Hawaii 174/39 em 15 s; 0 erros. Ritmo medido **~11 músicas/s** ⇒ ~160 mil músicas ≈ **4 h** de envio no total.
+
+**Lotes** (`work/planejar_lotes_full.py` → `work/full-lotes/lote-NN.txt`, ~8.000 músicas ≈ 12–15 min cada; brasileiros primeiro, depois internacionais do menor para o maior, gigantes > 1.000 músicas por último, 3 por lote):
+
+| Etapa | Lotes | Conteúdo | Validação antes de seguir |
+|---|---|---|---|
+| E0 | piloto | Legião Urbana, Engenheiros do Hawaii | Usuário avalia o site (feito o envio; aguardando avaliação) |
+| E1 | 01–02 | 97 brasileiros (~16 mil músicas) — **feito em 2026-12-02**: 16.111 músicas, 3.945 álbuns, 0 erros (lote 01 11 min; lote 02 38 min por 2 travadas longas, Beth Carvalho 23 min e Gilberto Gil 5 min, recuperadas pelo retry) | Conferir `lote-NN.log` (erros = 0), `reimportar.txt` vazio, 3 artistas por amostragem no site |
+| E2 | 03–08 | internacionais pequenos/médios (~47 mil) | Idem, 1 lote por vez |
+| E3 | 09–18 | internacionais médios/grandes (~78 mil) | Idem; observar memória/CPU do VPS e tempo de resposta do site |
+| E4 | 19–23 | 13 gigantes (Beatles, Elvis, Sinatra, Lata Mangeshkar…) | Conferir paginação da discografia desses artistas |
+
+Comando por lote (dentro de `work/`): `bash importar-full-lote.sh full-lotes/lote-01.txt` → log em `full-lotes/lote-01.log`; artista que falhar vai para `reimportar.txt` como `FULL: <nome>` (reimportar com o mesmo comando para um arquivo com só esses nomes). **Não avançar de etapa sem o OK do usuário.**
+
+**Casos conhecidos:**
+- Sem dados no dump: `Parliament-Funkadelic`, `Tony Bellotto` (ficam de fora).
+- Duplicatas da lista-semente com mesmo slug: `宇多田ヒカル (Hikaru Utada)` ≡ `Hikaru Utada` e `坂本龍一 (Ryuichi Sakamoto)` ≡ `Ryuichi Sakamoto`; o CSV fica com um só nome (o último gravado) e os lotes usam esse nome. Ver `work/reimportar-notas.md`.
+- Caetano Veloso está na seção **internacional** da lista-semente (entra num lote internacional, sem `countryCode=BR`). Corrigir o país no admin se desejado.
+- Ordem das faixas é por popularidade no LRCLIB (o dump não tem número de faixa); alguns títulos-lixo de versão única e créditos errados do LRCLIB permanecem — corrigir no admin conforme aparecerem.
