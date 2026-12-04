@@ -1,6 +1,7 @@
 // Termos de Serviço e Política de Privacidade da NOTARA.
 // ATENÇÃO: texto redigido sem revisão jurídica. Revisar com advogado antes de divulgar (CLAUDE.md, "Pendências").
 import { CONTACT_EMAIL, TERMS_VERSION } from '../config/billing.ts';
+import { t } from '../i18n/index.ts';
 import { esc, page } from './layout.ts';
 
 const UPDATED = '3 de dezembro de 2026';
@@ -120,26 +121,29 @@ function sectionsHtml(sections: Section[]): string {
 </section>`).join('\n');
 }
 
+/** O corpo jurídico fica no português (texto que vale); a interface e o aviso são traduzidos. */
 export function termsPage(): string {
-  return page('Termos de Serviço', `
+  return page(t('legal.termsTitle'), `
 <article class="legal">
-  <h1>Termos de Serviço</h1>
-  <p class="muted">Versão ${esc(TERMS_VERSION)} · Atualizado em ${esc(UPDATED)}</p>
-  <p>Estes termos explicam como a API da NOTARA funciona, como funcionam os créditos e quais são as regras de uso. Leia com atenção a seção 4 (créditos e reembolso) e a seção 7 (uso permitido).</p>
-  <nav class="toc" aria-label="Seções">${TERMS.map((s) => `<a href="#${esc(s.id)}">${esc(s.title)}</a>`).join('')}</nav>
+  <h1>${t('legal.termsTitle')}</h1>
+  <p class="muted">${t('legal.version', { version: esc(TERMS_VERSION), date: esc(UPDATED) })}</p>
+  <p class="notice">${t('legal.ptNotice')}</p>
+  <p>${t('legal.termsIntro')}</p>
+  <nav class="toc" aria-label="${esc(t('legal.toc'))}">${TERMS.map((s) => `<a href="#${esc(s.id)}">${esc(s.title)}</a>`).join('')}</nav>
   ${sectionsHtml(TERMS)}
-  <p class="muted">Dúvidas: ${esc(CONTACT_EMAIL)}. Veja também a <a href="/privacidade">Política de Privacidade</a>.</p>
-</article>`, { description: 'Regras de uso da API da NOTARA, créditos, pagamentos por Pix e direitos do consumidor.' });
+  <p class="muted">${t('legal.termsContactHtml', { email: esc(CONTACT_EMAIL) })}</p>
+</article>`, { description: t('legal.termsDesc') });
 }
 
 export function privacyPage(): string {
-  return page('Política de Privacidade', `
+  return page(t('legal.privacyTitle'), `
 <article class="legal">
-  <h1>Política de Privacidade</h1>
-  <p class="muted">Atualizado em ${esc(UPDATED)} · LGPD (Lei 13.709/2018)</p>
-  <p>Esta política explica quais dados pessoais a NOTARA trata, para que, com quem são compartilhados e quais são os seus direitos.</p>
-  <nav class="toc" aria-label="Seções">${PRIVACY.map((s) => `<a href="#${esc(s.id)}">${esc(s.title)}</a>`).join('')}</nav>
+  <h1>${t('legal.privacyTitle')}</h1>
+  <p class="muted">${t('legal.privacyUpdated', { date: esc(UPDATED) })}</p>
+  <p class="notice">${t('legal.ptNotice')}</p>
+  <p>${t('legal.privacyIntro')}</p>
+  <nav class="toc" aria-label="${esc(t('legal.toc'))}">${PRIVACY.map((s) => `<a href="#${esc(s.id)}">${esc(s.title)}</a>`).join('')}</nav>
   ${sectionsHtml(PRIVACY)}
-  <p class="muted">Contato do encarregado e pedidos: ${esc(CONTACT_EMAIL)}. Veja também os <a href="/termos">Termos de Serviço</a>.</p>
-</article>`, { description: 'Como a NOTARA coleta, usa e protege dados pessoais.' });
+  <p class="muted">${t('legal.privacyContactHtml', { email: esc(CONTACT_EMAIL) })}</p>
+</article>`, { description: t('legal.privacyDesc') });
 }

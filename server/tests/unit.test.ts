@@ -101,3 +101,31 @@ test('i18n: idioma do navegador, plural e fallback', () => {
   runWithLocale('ceb', () => assert.equal(tn('count.songs', 3), '3 ka kanta'));
   assert.equal(t('nav.search'), 'Buscar'); // fora de requisição: português
 });
+
+test('i18n: páginas novas renderizam em todos os idiomas sem chave crua nem undefined', async () => {
+  const { docsPage } = await import('../src/views/docs.ts');
+  const { termsPage, privacyPage } = await import('../src/views/legal.ts');
+  const { dashboardPage, keysPage, paymentsPage } = await import('../src/views/developer.ts');
+  const { adminUsersPage } = await import('../src/views/admin-users.ts');
+  const dash = {
+    balance: 500, req24h: 0, req30d: 0, err30d: 0, spent30d: 0, avgMs30d: 0, daily: [], byEndpoint: [], byKey: [], creditsAdded: 0,
+  };
+  const pages: [string, () => string][] = [
+    ['docs', docsPage], ['termos', termsPage], ['privacidade', privacyPage],
+    ['painel', () => dashboardPage(dash, 'Ana')], ['chaves', () => keysPage([])],
+    ['pagamentos', () => paymentsPage({ items: [], total: 0, page: 1, size: 10 })],
+    ['admin usuários', () => adminUsersPage({ items: [], total: 0, page: 1, size: 20 }, { q: '', status: '' })],
+  ];
+  // Atributo data-i18n é JSON de chaves por desenho (lido pelo app.js); fora dele, nenhuma chave pode aparecer crua.
+  const rawKey = /\b(?:dev|adm|docs|api|legal|flash|err|status|footer|signup|account|pg|common|notfound|admin)\.[a-zA-Z0-9.]+\b/;
+  for (const locale of LOCALES) {
+    runWithLocale(locale, () => {
+      for (const [name, render] of pages) {
+        const html = render().replace(/data-i18n="[^"]*"/, '');
+        assert.doesNotMatch(html, rawKey, `${locale} ${name}: chave sem tradução`);
+        assert.ok(!html.includes('undefined'), `${locale} ${name}: undefined no HTML`);
+      }
+    });
+  }
+  runWithLocale('en', () => assert.match(docsPage(), /API documentation/));
+});

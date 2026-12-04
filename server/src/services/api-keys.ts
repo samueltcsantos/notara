@@ -22,7 +22,7 @@ export class KeyLimitError extends Error {}
 export async function createApiKey(userId: string, name: string): Promise<{ key: string; view: ApiKeyView }> {
   const active = await pool.query<{ n: string }>('SELECT count(*) n FROM api_keys WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
   if (Number(active.rows[0]!.n) >= KEY_MAX_ACTIVE) {
-    throw new KeyLimitError(`Você já tem ${KEY_MAX_ACTIVE} chaves ativas. Revogue uma antes de criar outra.`);
+    throw new KeyLimitError('err.keyLimit');
   }
   const key = KEY_PREFIX + randomBytes(24).toString('base64url');
   const prefix = key.slice(0, KEY_PREFIX.length + 6);

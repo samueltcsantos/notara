@@ -25,7 +25,7 @@ export interface Gateway {
 }
 
 async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<PixCharge> {
-  if (!gatewayConfig.key) throw new GatewayError('Pagamento por Pix indisponível no momento.', 'PAYMENTS_DISABLED');
+  if (!gatewayConfig.key) throw new GatewayError('err.pixUnavailable', 'PAYMENTS_DISABLED');
   let res: Response;
   try {
     res = await fetch(`${gatewayConfig.url}${path}`, {
@@ -35,12 +35,12 @@ async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promi
       signal: AbortSignal.timeout(15_000),
     });
   } catch {
-    throw new GatewayError('Não foi possível falar com o gateway de pagamento.', 'GATEWAY_ERROR');
+    throw new GatewayError('err.gatewayDown', 'GATEWAY_ERROR');
   }
   const json = (await res.json().catch(() => ({}))) as { data?: PixCharge; error?: unknown };
   if (json.error || !json.data) {
     console.error('[abacatepay]', path, res.status, JSON.stringify(json.error ?? json).slice(0, 300));
-    throw new GatewayError('O gateway de pagamento recusou a operação.', 'GATEWAY_ERROR');
+    throw new GatewayError('err.gatewayRefused', 'GATEWAY_ERROR');
   }
   return json.data;
 }

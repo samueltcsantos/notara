@@ -71,7 +71,7 @@ export function toView(p: PaymentRow, now = new Date()): PaymentView {
 
 export async function createPackPayment(userId: string, packId: string): Promise<PaymentView> {
   const pack: Pack | undefined = packById(packId);
-  if (!pack) throw new PaymentError('Escolha um dos pacotes disponíveis.', 400, 'INVALID_PACK');
+  if (!pack) throw new PaymentError('err.invalidPack', 400, 'INVALID_PACK');
   let charge: PixCharge;
   try {
     charge = await getGateway().createPix({

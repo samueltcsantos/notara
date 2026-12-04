@@ -54,11 +54,11 @@ export async function adminCreateUser(input: { name: unknown; email: unknown; pa
   const name = clean(input.name, 120);
   const email = normalizeEmail(clean(input.email, 200));
   const password = typeof input.password === 'string' ? input.password.slice(0, 200) : '';
-  if (!name) throw new AccountError('Informe o nome.');
-  if (!EMAIL_RE.test(email)) throw new AccountError('E-mail inválido.');
-  if (password.length < 8) throw new AccountError('A senha precisa ter pelo menos 8 caracteres.');
+  if (!name) throw new AccountError('err.nameRequired');
+  if (!EMAIL_RE.test(email)) throw new AccountError('err.emailInvalid');
+  if (password.length < 8) throw new AccountError('err.passwordShort');
   const exists = await pool.query('SELECT 1 FROM users WHERE email = $1', [email]);
-  if (exists.rowCount) throw new AccountError('Já existe um usuário com este e-mail.', 409);
+  if (exists.rowCount) throw new AccountError('err.emailExists', 409);
   const r = await pool.query<{ id: string }>(
     `INSERT INTO users (name, email, password_hash, status) VALUES ($1,$2,$3,'active') RETURNING id`,
     [name, email, await hashPassword(password)],
@@ -69,7 +69,7 @@ export async function adminCreateUser(input: { name: unknown; email: unknown; pa
 
 /** Ativa ou suspende. Suspensa: não entra no painel e nenhuma chave dela funciona. */
 export async function adminSetStatus(userId: string, status: 'active' | 'suspended', actorId: string): Promise<boolean> {
-  if (userId === actorId && status === 'suspended') throw new AccountError('Você não pode suspender a própria conta.');
+  if (userId === actorId && status === 'suspended') throw new AccountError('err.cannotSuspendSelf');
   const r = await pool.query(`UPDATE users SET status = $2, updated_at = now() WHERE id = $1`, [userId, status]);
   return (r.rowCount ?? 0) > 0;
 }
@@ -79,10 +79,10 @@ export async function adminSetStatus(userId: string, status: 'active' | 'suspend
  * Motivo obrigatório. Positivo concede, negativo retira; nunca deixa o saldo negativo.
  */
 export async function adminAdjustCredits(userId: string, delta: number, reason: string, actorId: string): Promise<number> {
-  if (!Number.isSafeInteger(delta) || delta === 0) throw new AccountError('Informe uma quantidade inteira de créditos diferente de zero.');
-  if (Math.abs(delta) > 10_000_000) throw new AccountError('Quantidade acima do limite de 10.000.000 por ajuste.');
+  if (!Number.isSafeInteger(delta) || delta === 0) throw new AccountError('err.amountInvalid');
+  if (Math.abs(delta) > 10_000_000) throw new AccountError('err.amountLimit');
   const motivo = clean(reason, 300);
-  if (motivo.length < 5) throw new AccountError('Informe o motivo do ajuste (mínimo 5 caracteres).');
+  if (motivo.length < 5) throw new AccountError('err.reasonShort');
 
   const c = await pool.connect();
   try {
@@ -95,7 +95,7 @@ export async function adminAdjustCredits(userId: string, delta: number, reason: 
     if (!u.rowCount) {
       await c.query('ROLLBACK');
       const exists = await pool.query('SELECT 1 FROM users WHERE id = $1', [userId]);
-      throw new AccountError(exists.rowCount ? 'Saldo ficaria negativo.' : 'Usuário não encontrado.', exists.rowCount ? 409 : 404);
+      throw new AccountError(exists.rowCount ? 'err.negativeBalance' : 'err.userNotFound', exists.rowCount ? 409 : 404);
     }
     await c.query(
       `INSERT INTO credit_entries (user_id, delta, kind, note, actor_id) VALUES ($1,$2,'admin',$3,$4)`,

@@ -49,7 +49,7 @@ export function signupPage(opts: { next: string; name?: string; email?: string; 
     </div>
     <div class="field check">
       <input id="accept_terms" name="accept_terms" type="checkbox" value="on" required>
-      <label for="accept_terms">Li e aceito os <a href="/termos">Termos de Serviço</a> e a <a href="/privacidade">Política de Privacidade</a>.</label>
+      <label for="accept_terms">${t('signup.acceptHtml')}</label>
     </div>
     <button type="submit" class="btn btn-block">${esc(t('signup.title'))}</button>
   </form>
@@ -62,7 +62,7 @@ export function accountPage(user: { name: string; email: string; isAdmin: boolea
 <header class="page-head"><p class="eyebrow">${esc(t('account.eyebrow'))}</p><h1>${esc(t('account.hello', { name: user.name }))}</h1><p class="page-sub">${esc(user.email)}</p></header>
 ${flashHtml(flash)}
 <ul class="list-rows">
-  <li><a href="/desenvolvedor"><b>Área do desenvolvedor</b><span>Chaves de API, consumo, pagamentos e documentação</span></a></li>
+  <li><a href="/desenvolvedor"><b>${esc(t('account.devArea'))}</b><span>${esc(t('account.devAreaSub'))}</span></a></li>
   ${user.isAdmin ? `<li><a href="/admin"><b>${esc(t('account.admin'))}</b><span>${esc(t('account.adminSub'))}</span></a></li>` : ''}
   <li><a href="/artistas"><b>${esc(t('account.explore'))}</b><span>${esc(t('account.exploreSub'))}</span></a></li>
 </ul>

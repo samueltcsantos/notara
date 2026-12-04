@@ -275,7 +275,7 @@ app.post('/cadastrar', wrap(async (req, res) => {
   const key = `signup|${req.ip}`;
   const fail = (msg: string, status = 400) => res.status(status).send(signupPage({ next, name, email, error: msg }));
   if (loginBlocked(key)) return fail(t('signup.tooMany'), 429);
-  if (req.body.accept_terms !== 'on') return fail('Para criar a conta, aceite os Termos de Serviço e a Política de Privacidade.');
+  if (req.body.accept_terms !== 'on') return fail(t('signup.mustAccept'));
   try {
     const u = await registerUser({
       name, email,

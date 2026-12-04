@@ -7,7 +7,8 @@
     'lyrics.loading': 'Carregando letra…', 'lyrics.unavailable': 'Letra ainda não disponível.',
     'lyrics.noSynced': 'Esta letra não tem versão sincronizada.', 'lyrics.loadError': 'Não foi possível carregar a letra. Tente de novo.',
     'lyrics.nothingToCopy': 'Nada para copiar.', 'lyrics.copied': 'Copiado!', 'lyrics.copyFailed': 'Não foi possível copiar',
-    'lyrics.copiedStatus': 'Letra copiada.', 'lyrics.copyManual': 'Copie manualmente.'
+    'lyrics.copiedStatus': 'Letra copiada.', 'lyrics.copyManual': 'Copie manualmente.',
+    'dev.copied': 'Copiado', 'dev.copyFail': 'Selecione e copie'
   };
   try {
     var fromServer = JSON.parse(document.body.getAttribute('data-i18n') || '{}');
@@ -139,7 +140,7 @@
     var field = document.getElementById(btn.getAttribute('data-target'));
     if (!field) return;
     var original = btn.textContent;
-    var done = function (ok) { btn.textContent = ok ? 'Copiado' : 'Selecione e copie'; setTimeout(function () { btn.textContent = original; }, 2000); };
+    var done = function (ok) { btn.textContent = ok ? MSG['dev.copied'] : MSG['dev.copyFail']; setTimeout(function () { btn.textContent = original; }, 2000); };
     field.focus(); field.select();
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(field.value).then(function () { done(true); }, function () { done(false); });
