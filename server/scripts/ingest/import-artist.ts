@@ -65,7 +65,7 @@ async function call(path: string, body: unknown): Promise<{ status: number; json
   for (let attempt = 1; ; attempt++) {
     let res: Response | null = null;
     try {
-      res = await fetch(`${api}/api/v1/ingest${path}`, {
+      res = await fetch(`${api}/internal/ingest${path}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
         body: JSON.stringify(body),

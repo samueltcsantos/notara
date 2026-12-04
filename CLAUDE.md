@@ -58,6 +58,27 @@ Letras idênticas deduplicam pelo hash. Rights/takedown por objeto continua poss
 - **Testes:** `npm test` (unitários); validação de ponta a ponta feita em Postgres 16 descartável (Docker) — rotas, download, foto, cadastro, auth.
 - **Próximo:** aprovação do usuário antes de ingerir mais artistas (regra do GUIA §4).
 
+## 3.2 Cobrança da API e área do desenvolvedor (2026-12-03)
+
+- **Modelo**: a NOTARA vende **acesso à API**, não a base. 1 crédito = 1 requisição bem-sucedida. Pacotes Pix fixos:
+  R$ 50,00 = 50.000 créditos; R$ 100,00 = 100.000 (`server/src/config/billing.ts`). Cliente nunca envia preço nem quantidade.
+- **Débito/estorno**: `server/src/middleware/api-v1.ts` debita antes do handler e estorna se a resposta for >= 400 ou se o cliente
+  desistir. 401 (sem chave válida) não é registrado; 402/429 são registrados com cobrança 0 (aparecem no painel).
+- **Limite**: 1.000 req/min por chave (`API_RATE_LIMIT_PER_MIN`), janela deslizante **em memória** (instância única do pm2).
+- **Rotas**: API pública = `/api/v1` (sempre com chave; só leitura; fonte da documentação em `api/spec.ts`, página `/docs`).
+  Endpoints do site = `/dados/*` (sem chave, sem cobrança). **Nunca** colocar rota de site em `/api/...`.
+- **Pagamentos**: `services/payments.ts` + `services/abacatepay.ts` (portados do SONORA). Trava `credited=false` numa
+  transação Postgres; webhook em `/webhooks/abacatepay?webhookSecret=…` com HMAC da chave pública. Subpagamento não credita.
+- **Admin**: `/admin/usuarios` (lista, cadastro, suspender, revogar chaves, **ajuste de créditos com motivo obrigatório** —
+  é o fallback quando o gateway não confirma o Pix) e `/admin/pagamentos` (consultar no gateway).
+- **Chaves**: `nt_…`, máx. 5 ativas por conta, só o SHA-256 no banco. Suspensa a conta, nenhuma chave funciona.
+- **Conteúdo**: letras só saem com `editorial_status = 'published'` (gate existente). Enquanto o acervo estiver em rascunho,
+  a API responde 404 `lyrics_not_found` para letras — isso é o gate de direitos funcionando, não bug.
+- **Textos legais** (`/termos`, `/privacidade`, versão `TERMS_VERSION`): redigidos **sem revisão jurídica**. Revisar com advogado
+  antes de divulgar (arrependimento CDC art. 49, LGPD, foro, contato `CONTACT_EMAIL`).
+- **Testes**: `npm test` (unitários) e `TEST_DATABASE_URL=… npm run test:integration` (cadastro → chave → Pix com gateway falso
+  e webhook assinado → débito/estorno → admin). Nunca apontar para o banco de desenvolvimento.
+
 ## 4. Problema do disco — escolher UMA opção (decisão pendente)
 
 | Opção | Como | Prós/contras |

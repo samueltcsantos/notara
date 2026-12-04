@@ -7,7 +7,8 @@
     'lyrics.loading': 'Carregando letra…', 'lyrics.unavailable': 'Letra ainda não disponível.',
     'lyrics.noSynced': 'Esta letra não tem versão sincronizada.', 'lyrics.loadError': 'Não foi possível carregar a letra. Tente de novo.',
     'lyrics.nothingToCopy': 'Nada para copiar.', 'lyrics.copied': 'Copiado!', 'lyrics.copyFailed': 'Não foi possível copiar',
-    'lyrics.copiedStatus': 'Letra copiada.', 'lyrics.copyManual': 'Copie manualmente.'
+    'lyrics.copiedStatus': 'Letra copiada.', 'lyrics.copyManual': 'Copie manualmente.',
+    'dev.copied': 'Copiado', 'dev.copyFail': 'Selecione e copie'
   };
   try {
     var fromServer = JSON.parse(document.body.getAttribute('data-i18n') || '{}');
@@ -60,6 +61,9 @@
 
     var copy = target.closest('[data-action="copy"]');
     if (copy) copyLyrics(copy.closest('.panel'), copy);
+
+    var copyValue = target.closest('[data-action="copy-value"]');
+    if (copyValue) copyFrom(copyValue);
   });
 
   // ---- Letra sob demanda (ao abrir a música) ----
@@ -79,7 +83,7 @@
     var id = panel.getAttribute('data-song-id');
     panel.setAttribute('data-loading', '1');
     setStatus(panel, MSG['lyrics.loading']);
-    fetch('/api/v1/songs/' + encodeURIComponent(id) + '/lyrics', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+    fetch('/dados/letra/' + encodeURIComponent(id), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
       .then(function (r) {
         if (r.status === 404) { fill(panel, {}); setStatus(panel, ''); return null; }
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -130,4 +134,18 @@
   document.querySelectorAll('.panel:not([data-loaded="1"])').forEach(function (p) {
     if (!p.closest('details')) loadPanel(p);
   });
+
+  // ---- Copiar o valor de um campo (chave de API, código Pix) ----
+  function copyFrom(btn) {
+    var field = document.getElementById(btn.getAttribute('data-target'));
+    if (!field) return;
+    var original = btn.textContent;
+    var done = function (ok) { btn.textContent = ok ? MSG['dev.copied'] : MSG['dev.copyFail']; setTimeout(function () { btn.textContent = original; }, 2000); };
+    field.focus(); field.select();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(field.value).then(function () { done(true); }, function () { done(false); });
+    } else {
+      done(document.execCommand && document.execCommand('copy'));
+    }
+  }
 })();

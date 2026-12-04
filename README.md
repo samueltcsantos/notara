@@ -25,5 +25,5 @@ O script nunca toca no banco: tudo passa pelo servidor. Defina `INGEST_API_TOKEN
 ```
 cd server && npm run import:artist -- --artist "Legião Urbana" [--api http://localhost:3000] [--limit N] [--dry-run]
 ```
-Endpoints (`Authorization: Bearer <token>`, JSON, idempotentes): `POST /api/v1/ingest/artists`, `/artists/:artist/albums`,
+Endpoints (`Authorization: Bearer <token>`, JSON, idempotentes): `POST /internal/ingest/artists`, `/artists/:artist/albums`,
 `/artists/:artist/albums/:album/tracks`, `/songs/:id/lyrics` (grava no Spaces; sempre `rights=unknown`, `draft`).

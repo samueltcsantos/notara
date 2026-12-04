@@ -47,6 +47,10 @@ export function signupPage(opts: { next: string; name?: string; email?: string; 
       <label for="confirm">${esc(t('field.confirm'))}</label>
       <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="8">
     </div>
+    <div class="field check">
+      <input id="accept_terms" name="accept_terms" type="checkbox" value="on" required>
+      <label for="accept_terms">${t('signup.acceptHtml')}</label>
+    </div>
     <button type="submit" class="btn btn-block">${esc(t('signup.title'))}</button>
   </form>
   <p class="auth-alt">${esc(t('signup.haveAccount'))} <a href="/entrar?next=${encodeURIComponent(opts.next)}">${esc(t('nav.signin'))}</a></p>
@@ -58,6 +62,7 @@ export function accountPage(user: { name: string; email: string; isAdmin: boolea
 <header class="page-head"><p class="eyebrow">${esc(t('account.eyebrow'))}</p><h1>${esc(t('account.hello', { name: user.name }))}</h1><p class="page-sub">${esc(user.email)}</p></header>
 ${flashHtml(flash)}
 <ul class="list-rows">
+  <li><a href="/desenvolvedor"><b>${esc(t('account.devArea'))}</b><span>${esc(t('account.devAreaSub'))}</span></a></li>
   ${user.isAdmin ? `<li><a href="/admin"><b>${esc(t('account.admin'))}</b><span>${esc(t('account.adminSub'))}</span></a></li>` : ''}
   <li><a href="/artistas"><b>${esc(t('account.explore'))}</b><span>${esc(t('account.exploreSub'))}</span></a></li>
 </ul>

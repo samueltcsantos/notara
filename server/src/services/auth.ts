@@ -87,16 +87,16 @@ export function validateSignup(input: { name: string; email: string; password: s
 }
 
 /** Cadastro público: cria usuário comum (papel "user"). Nunca concede admin. */
-export async function registerUser(input: { name: string; email: string; password: string; confirm: string }): Promise<{ id: string }> {
+export async function registerUser(input: { name: string; email: string; password: string; confirm: string }, termsVersion: string): Promise<{ id: string }> {
   const v = validateSignup(input);
   const hash = await hashPassword(v.password);
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
     const r = await c.query(
-      `INSERT INTO users (name, email, password_hash, status) VALUES ($1,$2,$3,'active')
+      `INSERT INTO users (name, email, password_hash, status, terms_version, terms_accepted_at) VALUES ($1,$2,$3,'active',$4, now())
        ON CONFLICT (email) DO NOTHING RETURNING id`,
-      [v.name, v.email, hash],
+      [v.name, v.email, hash, termsVersion],
     );
     if (!r.rowCount) throw new SignupError('err.emailTaken');
     await c.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, 'user')`, [r.rows[0].id]);

@@ -36,8 +36,8 @@ function navLink(href: string, key: Exclude<NavKey, null>, label: string, active
  *   <!--ACCT:key-->       item "Conta"/"Entrar" das navegações
  *   <!--ADMINONLY-->…<!--/ADMINONLY-->  trecho visível só para administradores
  */
-export function page(title: string, body: string, opts: { q?: string; description?: string; active?: NavKey } = {}): string {
-  const desc = opts.description ? `<meta name="description" content="${esc(opts.description)}">` : '';
+export function page(title: string, body: string, opts: { q?: string; description?: string; active?: NavKey; head?: string } = {}): string {
+  const desc = (opts.description ? `<meta name="description" content="${esc(opts.description)}">` : '') + (opts.head ?? '');
   const active = opts.active ?? null;
   const main = (cls: string) => `<nav class="${cls}" aria-label="${esc(t('nav.main'))}">
     ${navLink('/', 'inicio', esc(t('nav.home')), active, ICON.inicio)}
@@ -70,7 +70,7 @@ export function page(title: string, body: string, opts: { q?: string; descriptio
   </div>
 </header>
 <main id="conteudo" class="container">${body}</main>
-<footer class="footer">${esc(t('footer.base'))} · ${esc(t(process.env.SHOW_DRAFT === 'true' ? 'footer.community' : 'footer.noLicense'))} · ${new Date().getFullYear()}</footer>
+<footer class="footer"><p>${esc(t('footer.base'))} · ${esc(t(process.env.SHOW_DRAFT === 'true' ? 'footer.community' : 'footer.noLicense'))} · ${new Date().getFullYear()}</p><nav class="legal-links" aria-label="${esc(t('footer.institutional'))}"><a href="/docs">${esc(t('footer.docs'))}</a> · <a href="/termos">${esc(t('footer.terms'))}</a> · <a href="/privacidade">${esc(t('footer.privacy'))}</a></nav></footer>
 ${main('bottom-nav')}
 <script src="/app.js?v=4" defer></script>
 </body></html>`;
@@ -146,4 +146,10 @@ export function artistAvatar(a: { name: string; slug: string; photo_v?: string |
     return `<img class="${cls}" src="/media/artistas/${esc(a.slug)}/foto${v}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async">`;
   }
   return `<span class="${cls} avatar-fallback" aria-hidden="true">${esc(initials(a.name))}</span>`;
+}
+
+/** Subnav da área do desenvolvedor e da administração (links com a página atual marcada). */
+export function subnav(label: string, items: { href: string; text: string; current: boolean }[]): string {
+  const links = items.map((i) => `<a href="${i.href}"${i.current ? ' aria-current="page"' : ''}>${esc(i.text)}</a>`).join('');
+  return `<nav class="subnav" aria-label="${esc(label)}">${links}</nav>`;
 }

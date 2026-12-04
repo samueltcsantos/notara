@@ -1,3 +1,4 @@
+import { adminNav } from './admin-users.ts';
 import { artistAvatar, count, esc, flashHtml, page } from './layout.ts';
 import { t } from '../i18n/index.ts';
 import type { AdminArtistPage } from '../services/artists.ts';
@@ -42,6 +43,7 @@ export function adminPage(d: AdminArtistPage, q: string, flash?: Flash): string 
 <header class="page-head">
   <p class="eyebrow">${esc(t('admin.eyebrow'))}</p>
   <h1>${esc(t('admin.title'))}</h1>
+  ${adminNav('artistas')}
   <p class="page-sub">${esc(t('admin.summary', { total: d.totalAll, noPhoto: d.noPhotoAll }))}${q ? ` · ${count('count.artists', d.total)}` : ''}</p>
 </header>
 ${flashHtml(flash)}
