@@ -1,4 +1,5 @@
 import { esc, page } from './layout.ts';
+import { adminNav } from './admin-users.ts';
 
 export function adminPage(
   artists: { name: string; slug: string; country_code: string | null; has_photo: boolean; songs: number }[],
@@ -13,6 +14,7 @@ export function adminPage(
   return page('Admin', `
 <section class="admin">
   <h1>Artistas</h1>
+  ${adminNav('artistas')}
   ${msg}
   <form class="form" action="/admin/artistas" method="post" enctype="multipart/form-data">
     <h2>Adicionar artista</h2>

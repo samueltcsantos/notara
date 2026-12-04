@@ -8,8 +8,8 @@ export const initials = (name: string): string =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
 
 // Script de tema roda antes do primeiro paint (arquivo externo: CSP sem inline).
-export function page(title: string, body: string, opts: { q?: string; description?: string } = {}): string {
-  const desc = opts.description ? `<meta name="description" content="${esc(opts.description)}">` : '';
+export function page(title: string, body: string, opts: { q?: string; description?: string; head?: string } = {}): string {
+  const desc = (opts.description ? `<meta name="description" content="${esc(opts.description)}">` : '') + (opts.head ?? '');
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} · Notara</title>${desc}
@@ -32,7 +32,7 @@ export function page(title: string, body: string, opts: { q?: string; descriptio
   </nav>
 </header>
 <main id="conteudo" class="container">${body}</main>
-<footer class="footer">Notara · catálogo em construção · letras sem licença confirmada não são publicadas</footer>
+<footer class="footer"><p>Notara · catálogo em construção · letras sem licença confirmada não são publicadas</p><nav aria-label="Institucional"><a href="/docs">Documentação da API</a> · <a href="/termos">Termos de Serviço</a> · <a href="/privacidade">Privacidade</a></nav></footer>
 <script src="/app.js" defer></script>
 </body></html>`;
 }
@@ -41,11 +41,17 @@ export function notFound(what = 'Página'): string {
   return page('Não encontrado', `<section class="empty"><h1>${esc(what)} não encontrada</h1><p><a href="/">Voltar ao início</a></p></section>`);
 }
 
-export interface NavUser { name: string; isAdmin: boolean }
+export interface NavUser { name: string; email?: string; isAdmin: boolean }
 
-/** Conteúdo do cabeçalho (Admin/Sair ou Entrar). Preenche o marcador <!--NAV--> no envio da resposta. */
+/** Conteúdo do cabeçalho: Entrar/Criar conta, ou Desenvolvedor/Admin/Sair. Preenche <!--NAV--> no envio. */
 export function navHtml(user: NavUser | null | undefined): string {
-  if (!user) return '<a class="pill" href="/entrar">Entrar</a>';
+  if (!user) return '<a class="pill" href="/entrar">Entrar</a><a class="pill" href="/cadastrar">Criar conta</a>';
   const admin = user.isAdmin ? '<a class="pill" href="/admin">Admin</a>' : '';
-  return `${admin}<form class="logout" action="/sair" method="post"><button type="submit" class="pill">Sair</button></form>`;
+  return `<a class="pill" href="/desenvolvedor">Desenvolvedor</a>${admin}<form class="logout" action="/sair" method="post"><button type="submit" class="pill">Sair</button></form>`;
+}
+
+/** Subnav da área do desenvolvedor (ou do admin). */
+export function subnav(label: string, items: { href: string; text: string; current: boolean }[]): string {
+  const links = items.map((i) => `<a href="${i.href}"${i.current ? ' aria-current="page"' : ''}>${esc(i.text)}</a>`).join('');
+  return `<nav class="subnav" aria-label="${esc(label)}">${links}</nav>`;
 }
