@@ -36,6 +36,18 @@ function navLink(href: string, key: Exclude<NavKey, null>, label: string, active
  *   <!--ACCT:key-->       item "Conta"/"Entrar" das navegações
  *   <!--ADMINONLY-->…<!--/ADMINONLY-->  trecho visível só para administradores
  */
+// Versão dos arquivos estáticos = hash do conteúdo, calculado no boot: mudou o CSS/JS, muda a URL (sem cache velho)
+// e ninguém precisa lembrar de subir um ?v= à mão.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+const assetVersion = (file: string): string => {
+  try { return createHash('sha256').update(readFileSync(join(import.meta.dirname, '..', '..', 'public', file))).digest('hex').slice(0, 10); }
+  catch { return String(Date.now()); }
+};
+const CSS_V = assetVersion('style.css');
+const JS_V = assetVersion('app.js');
+
 export function page(title: string, body: string, opts: { q?: string; description?: string; active?: NavKey; head?: string } = {}): string {
   const desc = (opts.description ? `<meta name="description" content="${esc(opts.description)}">` : '') + (opts.head ?? '');
   const active = opts.active ?? null;
@@ -50,7 +62,7 @@ export function page(title: string, body: string, opts: { q?: string; descriptio
 <title>${esc(title)} · Notara</title>${desc}
 <meta name="theme-color" content="#121212">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=7">
+<link rel="stylesheet" href="/style.css?v=${CSS_V}">
 <script src="/theme-init.js"></script>
 </head><body data-i18n="${esc(JSON.stringify(jsMessages()))}">
 <a class="skip" href="#conteudo">${esc(t('nav.skip'))}</a>
@@ -72,7 +84,7 @@ export function page(title: string, body: string, opts: { q?: string; descriptio
 <main id="conteudo" class="container">${body}</main>
 <footer class="footer"><p>${esc(t('footer.base'))} · ${esc(t(process.env.SHOW_DRAFT === 'true' ? 'footer.community' : 'footer.noLicense'))} · ${new Date().getFullYear()}</p><nav class="legal-links" aria-label="${esc(t('footer.institutional'))}"><a href="/docs">${esc(t('footer.docs'))}</a> · <a href="/termos">${esc(t('footer.terms'))}</a> · <a href="/privacidade">${esc(t('footer.privacy'))}</a></nav></footer>
 ${main('bottom-nav')}
-<script src="/app.js?v=4" defer></script>
+<script src="/app.js?v=${JS_V}" defer></script>
 </body></html>`;
 }
 
