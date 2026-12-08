@@ -2,6 +2,7 @@ import express from 'express';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { ValidationError, ConflictError } from '../services/artists.ts';
 import { tIn } from '../i18n/index.ts';
+import { linkSongsToAlbums } from '../services/album-links.ts';
 import { NotFoundError, findSongBySource, upsertAlbum, upsertArtist, upsertLyrics, upsertTrack } from '../services/ingest.ts';
 
 // REST de escrita para importação. Autenticação: Authorization: Bearer <INGEST_API_TOKEN>.
@@ -50,6 +51,11 @@ export function ingestRouter(): express.Router {
     const s = await findSongBySource(String(req.params.name), String(req.params.id));
     if (!s) throw new NotFoundError('Música não encontrada.');
     return { status: 200, body: s };
+  }));
+  r.post('/artists/:artist/album-links', h(async (req) => {
+    const b = body(req);
+    const rep = await linkSongsToAlbums(slugParam(req.params.artist), b.links as { album: string; title: string }[], b.dryRun === true);
+    return { status: 200, body: rep };
   }));
   r.post('/songs/:id/lyrics', h(async (req) => {
     if (!UUID.test(req.params.id!)) throw new ValidationError('Id inválido.');

@@ -10,11 +10,12 @@
     "import:artist": "node --import tsx scripts/ingest/import-artist.ts",
     "register:manifest": "node --import tsx scripts/ingest/register-manifest.ts",
     "trocar:letras": "node --import tsx scripts/ingest/trocar-letras.ts",
+    "ligar:albuns": "node --import tsx scripts/ingest/ligar-albuns.ts",
     "limpar:catalogo": "node --import tsx scripts/maintenance/limpar-catalogo.ts",
     "spaces:roundtrip": "node --import tsx scripts/ingest/spaces-roundtrip.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/unit*.test.ts",
-    "test:integration": "node --import tsx --test tests/billing.test.ts tests/cleanup.test.ts"
+    "test:integration": "node --import tsx --test tests/billing.test.ts tests/cleanup.test.ts tests/album-links.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1183.0",
