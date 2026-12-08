@@ -144,7 +144,10 @@ small { color: var(--text-2); }
   display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.6rem;
   background: linear-gradient(135deg, var(--surface-2), var(--border)); color: var(--action-text);
 }
-.card-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-name {
+  font-weight: 700; line-height: 1.25; overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
 .card-sub { color: var(--text-2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Filtros da lista de artistas */
