@@ -238,6 +238,7 @@ export function songPage(
   song: { id: string; title: string; slug: string; duration_seconds?: number | null },
   album: { title: string; slug: string; tracks?: { title: string; slug: string; track_number: number }[] } | null,
   content: LyricsContent | null,
+  artistSongs: { title: string; slug: string }[] = [],
 ): string {
   const others = album?.tracks?.filter((o) => o.slug !== song.slug) ?? [];
   const body = `
@@ -250,7 +251,10 @@ export function songPage(
 </header>
 ${content ? `<div class="song-lyrics">${lyricsPanel(song.id, content)}</div>` : `<section class="empty-state"><p>${esc(t('lyrics.notPublished'))}</p><p><a class="btn btn-ghost" href="/artista/${esc(artistSlug)}">${esc(t('lyrics.otherSongs'))}</a></p></section>`}
 ${others.length ? `<section class="more"><h2>${esc(t('song.moreFrom', { album: album!.title }))}</h2><ul class="list">${others.map((o) =>
-    `<li><span class="num">${o.track_number}</span><a href="/musica/${esc(artistSlug)}/${esc(o.slug)}">${esc(o.title)}</a></li>`).join('')}</ul></section>` : ''}`;
+    `<li><span class="num">${o.track_number}</span><a href="/musica/${esc(artistSlug)}/${esc(o.slug)}">${esc(o.title)}</a></li>`).join('')}</ul></section>` : ''}
+${artistSongs.length ? `<section class="more"><h2>${esc(t('song.moreFromArtist', { artist: artistName }))}</h2><ul class="list">${artistSongs.map((o) =>
+    `<li><a href="/musica/${esc(artistSlug)}/${esc(o.slug)}">${esc(o.title)}</a></li>`).join('')}</ul>
+  <p><a class="link-more" href="/artista/${esc(artistSlug)}">${esc(t('song.allFromArtist', { artist: artistName }))}</a></p></section>` : ''}`;
   return page(`${song.title} — ${artistName}`, body, { active: 'artistas', description: t('song.description', { song: song.title, artist: artistName }) });
 }
 

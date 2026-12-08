@@ -109,6 +109,8 @@ export const pt = {
   'song.eyebrow': 'Letra',
   'song.duration': 'Duração',
   'song.moreFrom': 'Mais de {album}',
+  'song.moreFromArtist': 'Mais de {artist}',
+  'song.allFromArtist': 'Ver todas as músicas de {artist}',
   'song.description': 'Letra de {song}, {artist}.',
 
   'search.eyebrow': 'Busca',

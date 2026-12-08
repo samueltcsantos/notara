@@ -108,6 +108,8 @@ export const es: Dict = {
   'song.eyebrow': 'Letra',
   'song.duration': 'Duración',
   'song.moreFrom': 'Más de {album}',
+  'song.moreFromArtist': 'Más de {artist}',
+  'song.allFromArtist': 'Ver todas las canciones de {artist}',
   'song.description': 'Letra de {song}, {artist}.',
 
   'search.eyebrow': 'Búsqueda',

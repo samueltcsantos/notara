@@ -110,6 +110,8 @@ export const tl: Dict = {
   'song.eyebrow': 'Liriko',
   'song.duration': 'Haba',
   'song.moreFrom': 'Iba pa mula sa {album}',
+  'song.moreFromArtist': 'Iba pa mula kay {artist}',
+  'song.allFromArtist': 'Tingnan ang lahat ng kanta ni {artist}',
   'song.description': 'Liriko ng {song}, {artist}.',
 
   'search.eyebrow': 'Paghahanap',
