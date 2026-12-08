@@ -4,6 +4,7 @@ import { pool } from '../db/pool.ts';
 import { slugify } from '../slug.ts';
 import { putObject, objectUrl, NOTARA_PREFIX } from '../storage/spaces.ts';
 import { ValidationError } from './artists.ts';
+import { cleanAlbumTitle, cleanSongTitle, gluedNumberStem, songTitleKey } from './titles.ts';
 
 // Escrita do catálogo via REST (usada pelo script de importação). Tudo idempotente (upsert por chave natural).
 // Letras SEMPRE entram rights_status=unknown / editorial_status=draft: o cliente não escolhe publicar.
@@ -48,16 +49,18 @@ export async function upsertArtist(b: Record<string, unknown>) {
 const ALBUM_TYPES = ['album', 'ep', 'single', 'compilation', 'live', 'soundtrack', 'unknown'];
 
 export async function upsertAlbum(artistSlug: string, b: Record<string, unknown>) {
-  const title = text(b.title, 200, 'title')!;
+  const rawTitle = text(b.title, 200, 'title')!;
   const type = text(b.albumType, 20, 'albumType', false) ?? 'unknown';
   if (!ALBUM_TYPES.includes(type)) throw new ValidationError('albumType inválido.');
   const date = text(b.releaseDate, 10, 'releaseDate', false);
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ValidationError('releaseDate deve ser AAAA-MM-DD.');
-  const a = await pool.query('SELECT id FROM artists WHERE slug=$1', [artistSlug]);
+  const a = await pool.query('SELECT id, name FROM artists WHERE slug=$1', [artistSlug]);
   if (!a.rowCount) throw new NotFoundError('Artista não encontrado.');
+  const title = cleanAlbumTitle(rawTitle, a.rows[0].name as string);   // "Legião Urbana_Que país é este" -> "Que país é este"
+  // Álbum que já existe mantém o título (pode ter sido corrigido no admin ou pela limpeza do catálogo).
   const r = await pool.query(
     `INSERT INTO albums (artist_id, title, slug, album_type, release_date) VALUES ($1,$2,$3,$4,$5)
-     ON CONFLICT (artist_id, slug) DO UPDATE SET title = EXCLUDED.title,
+     ON CONFLICT (artist_id, slug) DO UPDATE SET
        album_type = CASE WHEN EXCLUDED.album_type = 'unknown' THEN albums.album_type ELSE EXCLUDED.album_type END,
        release_date = COALESCE(EXCLUDED.release_date, albums.release_date), updated_at = now()
      RETURNING id, slug, (xmax = 0) AS created`,
@@ -71,7 +74,7 @@ export async function upsertAlbum(artistSlug: string, b: Record<string, unknown>
  * trackNumber opcional: sem ele, música nova entra no fim do álbum e música já presente mantém a posição.
  */
 export async function upsertTrack(artistSlug: string, albumSlug: string, b: Record<string, unknown>) {
-  const title = text(b.title, 200, 'title')!;
+  const rawTitle = text(b.title, 200, 'title')!;
   const dur = int(b.durationSeconds, 1, 36000, 'durationSeconds');
   const trackNumber = int(b.trackNumber, 1, 9999, 'trackNumber');
   const discNumber = int(b.discNumber, 1, 99, 'discNumber') ?? 1;
@@ -80,10 +83,15 @@ export async function upsertTrack(artistSlug: string, albumSlug: string, b: Reco
   const srcId = src ? text(String(src.id ?? ''), 80, 'source.id') : null;
 
   const al = await pool.query(
-    `SELECT al.id album_id, ar.id artist_id FROM albums al JOIN artists ar ON ar.id = al.artist_id
+    `SELECT al.id album_id, ar.id artist_id, ar.name artist_name FROM albums al JOIN artists ar ON ar.id = al.artist_id
       WHERE ar.slug = $1 AND al.slug = $2`, [artistSlug, albumSlug]);
   if (!al.rowCount) throw new NotFoundError('Álbum não encontrado.');
-  const { album_id: albumId, artist_id: artistId } = al.rows[0] as { album_id: string; artist_id: string };
+  const { album_id: albumId, artist_id: artistId, artist_name: artistName } = al.rows[0] as { album_id: string; artist_id: string; artist_name: string };
+  // Título sem lixo de arquivo ("Dream On.mp3", "(Official Video)") e chave de identidade dentro do artista.
+  const title = cleanSongTitle(rawTitle, artistName);
+  const titleKey = songTitleKey(title, artistName);
+  const stem = gluedNumberStem(titleKey);
+  let merged = false;
 
   const c = await pool.connect();
   try {
@@ -96,6 +104,13 @@ export async function upsertTrack(artistSlug: string, albumSlug: string, b: Reco
       songId = (await c.query('SELECT id FROM songs WHERE source_name=$1 AND source_id=$2', [srcName, srcId])).rows[0]?.id;
     }
     if (!songId) {
+      // Mesma chave = mesma música (outra gravação/versão do LRCLIB): não cria duplicata ("Eu Sei10" -> "Eu Sei").
+      const same = await c.query(
+        `SELECT id FROM songs WHERE primary_artist_id = $1 AND title_key = ANY($2::text[]) ORDER BY title_key = $3 DESC, created_at LIMIT 1`,
+        [artistId, stem ? [titleKey, stem] : [titleKey], titleKey]);
+      if (same.rowCount) { songId = same.rows[0].id as string; merged = true; }
+    }
+    if (!songId) {
       const clash = await c.query('SELECT id, source_name, source_id FROM songs WHERE primary_artist_id=$1 AND slug=$2', [artistId, slug]);
       if (clash.rowCount) {
         const row = clash.rows[0];
@@ -103,15 +118,21 @@ export async function upsertTrack(artistSlug: string, albumSlug: string, b: Reco
         else slug += `-${slugify(srcId!)}`; // outra gravação com o mesmo título
       }
     }
-    if (songId) {
-      await c.query('UPDATE songs SET title=$2, duration_seconds=COALESCE($3, duration_seconds), updated_at=now() WHERE id=$1', [songId, title, dur]);
+    if (merged) {
+      // Versão duplicada: a música existente fica como está (título e fonte); só completa a duração se faltar.
+      await c.query('UPDATE songs SET duration_seconds=COALESCE(duration_seconds, $2) WHERE id=$1', [songId, dur]);
+    } else if (songId) {
+      await c.query('UPDATE songs SET title=$2, title_key=$4, duration_seconds=COALESCE($3, duration_seconds), updated_at=now() WHERE id=$1',
+        [songId, title, dur, titleKey]);
     } else {
       songId = (await c.query(
-        `INSERT INTO songs (title, slug, primary_artist_id, duration_seconds, source_name, source_id)
-         VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [title, slug, artistId, dur, srcName, srcId])).rows[0].id as string;
+        `INSERT INTO songs (title, slug, primary_artist_id, duration_seconds, source_name, source_id, title_key)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [title, slug, artistId, dur, srcName, srcId, titleKey])).rows[0].id as string;
     }
     const sg = (await c.query('SELECT slug FROM songs WHERE id=$1', [songId])).rows[0].slug as string;
-    if (trackNumber !== null) {
+    if (merged) {
+      // nada: a música já está no álbum dela; a versão duplicada não vira faixa extra em outro álbum
+    } else if (trackNumber !== null) {
       await c.query(
         `INSERT INTO album_tracks (album_id, song_id, disc_number, track_number) VALUES ($1,$2,$3,$4)
          ON CONFLICT (album_id, song_id) DO UPDATE SET disc_number=EXCLUDED.disc_number, track_number=EXCLUDED.track_number`,
@@ -124,7 +145,7 @@ export async function upsertTrack(artistSlug: string, albumSlug: string, b: Reco
         [albumId, songId, discNumber]);
     }
     await c.query('COMMIT');
-    return { id: songId, slug: sg };
+    return { id: songId, slug: sg, merged };
   } catch (e) {
     await c.query('ROLLBACK');
     if ((e as { code?: string }).code === '23505') throw new ValidationError('Conflito de posição (disco/faixa) no álbum.');
@@ -144,6 +165,13 @@ export async function upsertLyrics(songId: string, b: Record<string, unknown>) {
   const sId = text(b.sourceId, 80, 'sourceId', false);
   const s = await pool.query('SELECT 1 FROM songs WHERE id=$1', [songId]);
   if (!s.rowCount) throw new NotFoundError('Música não encontrada.');
+  // Letra de OUTRA fonte (duplicata juntada pela chave do título) não substitui uma letra igual ou melhor.
+  const cur = (await pool.query('SELECT id, source_id, has_plain, has_synced FROM lyrics WHERE song_id=$1 AND version_number=1', [songId])).rows[0] as
+    { id: string; source_id: string | null; has_plain: boolean; has_synced: boolean } | undefined;
+  const rank = (p: boolean, sy: boolean) => (sy ? 2 : 0) + (p ? 1 : 0);
+  if (cur && sId && cur.source_id && cur.source_id !== sId && rank(!!plain, !!synced) <= rank(cur.has_plain, cur.has_synced)) {
+    return { id: cur.id, created: false, kept: true, rightsStatus: 'unknown', editorialStatus: 'draft' };
+  }
 
   const payload = Buffer.from(JSON.stringify({ schemaVersion: 1, plain, synced }), 'utf8');
   const sha = createHash('sha256').update(payload).digest('hex');
