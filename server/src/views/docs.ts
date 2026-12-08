@@ -96,6 +96,7 @@ x-api-key: nt_xxxxxxxxxxxxxxxxxxxxxxxxxxxx</code></pre>
     <p>${t('docs.pricesHtml', { cost: REQUEST_COST })}</p>
     <ul>${packs}</ul>
     <p>${t('docs.pricesNoteHtml')}</p>
+    <p>${t('docs.noFreeTierHtml')}</p>
   </section>
 
   <section id="limites" aria-labelledby="h-limites">

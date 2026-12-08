@@ -253,6 +253,7 @@ export const ceb: Dict = {
   'docs.pricesHtml': 'Ang matag malampuson nga request nagkantidad og <strong>{cost} credit</strong>. Ang mga package mao:',
   'docs.packLine': '<strong>{price}</strong> = {credits} ka request',
   'docs.pricesNoteHtml': 'Ang mga request nga nagbalik og error (400 o mas taas) dili sisingilan. Makita ang paggamit sa <a href="/desenvolvedor">developer dashboard</a>, uban ang kasaysayan matag adlaw, matag key, ug matag endpoint.',
+  'docs.noFreeTierHtml': 'Ang API <strong>walay libre nga lebel</strong>: ang matag account magsugod sa 0 ka credit ug ang mga tawag molihok lang human makapalit og pakete. Libre gihapon ang pagbasa, pagkopya ug pag-download sa liriko sa website ug dili kini mogamit og credit.',
   'docs.limitsHtml': 'Ang matag key modawat hangtod sa <strong>{limit} ka request kada minuto</strong>. Ang mga tubag adunay:',
   'docs.hdrLimit': 'ang limitasyon sa key.',
   'docs.hdrRemaining': 'pila pa ka request ang nahabilin sa window.',

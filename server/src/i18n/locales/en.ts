@@ -251,6 +251,7 @@ export const en: Dict = {
   'docs.pricesHtml': 'Each successful request costs <strong>{cost} credit</strong>. The packages are:',
   'docs.packLine': '<strong>{price}</strong> = {credits} requests',
   'docs.pricesNoteHtml': 'Requests that return an error (400 or higher) are not charged. Usage appears in the <a href="/desenvolvedor">developer dashboard</a>, with history by day, by key and by endpoint.',
+  'docs.noFreeTierHtml': 'The API <strong>has no free tier</strong>: every account starts with 0 credits and calls only work after you buy a pack. Reading, copying and downloading lyrics on the website stays free and uses no credits.',
   'docs.limitsHtml': 'Each key accepts up to <strong>{limit} requests per minute</strong>. Responses include:',
   'docs.hdrLimit': 'the key\'s limit.',
   'docs.hdrRemaining': 'how many requests remain in the window.',
