@@ -451,3 +451,7 @@ select { min-height: 44px; border-radius: 10px; border: 1px solid var(--border);
 .admin h2 { margin-top: 28px; }
 .footer nav { margin-top: 6px; }
 .footer nav a { color: var(--text-2); }
+
+/* Página da música: a letra corre com a página (sem caixa de altura fixa com rolagem interna).
+   Nas listas de faixas (artista/álbum) a caixa compacta continua. */
+.song-lyrics .lyrics { max-height: none; overflow: visible; }

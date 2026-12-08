@@ -107,6 +107,7 @@ export const pt = {
   'album.description': 'Músicas e letras do álbum {album}, de {artist}.',
 
   'song.eyebrow': 'Letra',
+  'song.duration': 'Duração',
   'song.moreFrom': 'Mais de {album}',
   'song.description': 'Letra de {song}, {artist}.',
 

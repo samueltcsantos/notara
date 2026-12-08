@@ -108,6 +108,7 @@ export const ceb: Dict = {
   'album.description': 'Mga kanta ug liriko gikan sa album nga {album}, ni {artist}.',
 
   'song.eyebrow': 'Liriko',
+  'song.duration': 'Gidugayon',
   'song.moreFrom': 'Dugang gikan sa {album}',
   'song.description': 'Liriko sa {song}, {artist}.',
 
