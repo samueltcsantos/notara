@@ -227,6 +227,7 @@ small { color: var(--text-2); }
 /* Página da música: a letra corre com a página (sem caixa de altura fixa com rolagem interna).
    Nas listas de faixas (artista/álbum) a caixa compacta continua. */
 .song-lyrics .lyrics { max-height: none; overflow: visible; }
+.lyrics-source { color: var(--text-2); font-size: .85rem; margin: 8px 0 24px; overflow-wrap: anywhere; } /* fonte da letra + erro/remoção */
 .status { min-height: 1.2em; color: var(--text-2); font-size: .875rem; margin: 6px 0 0; }
 
 /* ---------- Música / listas ---------- */

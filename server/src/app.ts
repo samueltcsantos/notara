@@ -200,7 +200,7 @@ app.get('/musica/:artist/:song', wrap(async (req, res) => {
   }
   const ly = await getSongLyrics(s.id);
   const related = await getArtistHighlights(s.artist_id, alb?.id ?? null, [s.id, ...(alb?.tracks ?? []).map((x: { id: string }) => x.id)]);
-  res.send(songPage(s.artist_slug, s.artist_name, { id: s.id, title: s.title, slug: s.slug, duration_seconds: s.duration_seconds }, alb ?? null, ly?.content ?? null, related));
+  res.send(songPage(s.artist_slug, s.artist_name, { id: s.id, title: s.title, slug: s.slug, duration_seconds: s.duration_seconds }, alb ?? null, ly?.content ?? null, related, ly?.sourceName ?? null));
 }));
 
 // Foto: proxy (bucket privado). Cache curto e imutável: o nome do objeto é o sha256.

@@ -1,5 +1,6 @@
 import { artistAvatar, count, esc, fmtDur, page } from './layout.ts';
 import { t, type Key } from '../i18n/index.ts';
+import { CONTACT_EMAIL } from '../config/billing.ts';
 import type { LyricsContent } from '../services/lyrics.ts';
 import { lrcTextOf, plainTextOf } from '../services/lyrics.ts';
 import type { AlbumPage, AlbumRow, ArtistListItem, ArtistPage } from '../services/artists.ts';
@@ -233,12 +234,20 @@ export function albumPage(a: ArtistView, al: Album): string {
   return page(`${al.title} — ${a.name}`, body, { active: 'artistas', description: t('album.description', { album: al.title, artist: a.name }) });
 }
 
+/** Fonte da letra e canal para erro/remoção, logo abaixo da letra (F3.5). Sem fonte registrada, só o canal. */
+export function sourceLine(songTitle: string, artistName: string, source: string | null): string {
+  const subject = encodeURIComponent(t('song.reportSubject', { song: songTitle, artist: artistName }));
+  const src = source === 'lrclib' ? t('song.sourceCommunity', { source: 'LRCLIB' }) : source ? t('song.source', { source }) : '';
+  return `<p class="lyrics-source">${src ? `${esc(src)} · ` : ''}<a href="mailto:${esc(CONTACT_EMAIL)}?subject=${subject}">${esc(t('song.report'))}</a></p>`;
+}
+
 export function songPage(
   artistSlug: string, artistName: string,
   song: { id: string; title: string; slug: string; duration_seconds?: number | null },
   album: { title: string; slug: string; tracks?: { title: string; slug: string; track_number: number }[] } | null,
   content: LyricsContent | null,
   artistSongs: { title: string; slug: string }[] = [],
+  lyricsSource: string | null = null,
 ): string {
   const others = album?.tracks?.filter((o) => o.slug !== song.slug) ?? [];
   const body = `
@@ -249,7 +258,7 @@ export function songPage(
   <p class="page-sub"><a href="/artista/${esc(artistSlug)}">${esc(artistName)}</a>${song.duration_seconds
     ? ` · <span class="dur"><span class="sr-only">${esc(t('song.duration'))} </span>${esc(fmtDur(song.duration_seconds))}</span>` : ''}</p>
 </header>
-${content ? `<div class="song-lyrics">${lyricsPanel(song.id, content)}</div>` : `<section class="empty-state"><p>${esc(t('lyrics.notPublished'))}</p><p><a class="btn btn-ghost" href="/artista/${esc(artistSlug)}">${esc(t('lyrics.otherSongs'))}</a></p></section>`}
+${content ? `<div class="song-lyrics">${lyricsPanel(song.id, content)}</div>${sourceLine(song.title, artistName, lyricsSource)}` : `<section class="empty-state"><p>${esc(t('lyrics.notPublished'))}</p><p><a class="btn btn-ghost" href="/artista/${esc(artistSlug)}">${esc(t('lyrics.otherSongs'))}</a></p></section>`}
 ${others.length ? `<section class="more"><h2>${esc(t('song.moreFrom', { album: album!.title }))}</h2><ul class="list">${others.map((o) =>
     `<li><span class="num">${o.track_number}</span><a href="/musica/${esc(artistSlug)}/${esc(o.slug)}">${esc(o.title)}</a></li>`).join('')}</ul></section>` : ''}
 ${artistSongs.length ? `<section class="more"><h2>${esc(t('song.moreFromArtist', { artist: artistName }))}</h2><ul class="list">${artistSongs.map((o) =>

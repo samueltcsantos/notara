@@ -110,6 +110,10 @@ export const en: Dict = {
   'song.moreFrom': 'More from {album}',
   'song.moreFromArtist': 'More from {artist}',
   'song.allFromArtist': 'See all songs by {artist}',
+  'song.source': 'Lyrics source: {source}',
+  'song.sourceCommunity': 'Lyrics source: {source}, contributed by the community',
+  'song.report': 'Report an error or request removal',
+  'song.reportSubject': 'Lyrics: {song} — {artist}',
   'song.description': 'Lyrics of {song}, {artist}.',
 
   'search.eyebrow': 'Search',
