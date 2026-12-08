@@ -184,7 +184,7 @@ app.get('/album/:artist/:album', wrap(async (req, res) => {
 
 app.get('/musica/:artist/:song', wrap(async (req, res) => {
   const r = await pool.query(
-    `SELECT s.id, s.title, s.slug, ar.name artist_name, ar.slug artist_slug FROM songs s
+    `SELECT s.id, s.title, s.slug, s.duration_seconds, ar.name artist_name, ar.slug artist_slug FROM songs s
        JOIN artists ar ON ar.id = s.primary_artist_id WHERE ar.slug = $1 AND s.slug = $2`,
     [req.params.artist, req.params.song],
   );
@@ -198,7 +198,7 @@ app.get('/musica/:artist/:song', wrap(async (req, res) => {
         WHERE at.album_id = $1 ORDER BY at.disc_number, at.track_number`, [alb.id])).rows;
   }
   const ly = await getSongLyrics(s.id);
-  res.send(songPage(s.artist_slug, s.artist_name, { id: s.id, title: s.title, slug: s.slug }, alb ?? null, ly?.content ?? null));
+  res.send(songPage(s.artist_slug, s.artist_name, { id: s.id, title: s.title, slug: s.slug, duration_seconds: s.duration_seconds }, alb ?? null, ly?.content ?? null));
 }));
 
 // Foto: proxy (bucket privado). Cache curto e imutável: o nome do objeto é o sha256.

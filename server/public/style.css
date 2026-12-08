@@ -224,6 +224,9 @@ small { color: var(--text-2); }
   background: var(--surface-2); border-radius: var(--radius); padding: 16px; margin: 0; max-height: 70vh; overflow: auto;
   font-size: clamp(1rem, 2.6vw, 1.125rem);
 }
+/* Página da música: a letra corre com a página (sem caixa de altura fixa com rolagem interna).
+   Nas listas de faixas (artista/álbum) a caixa compacta continua. */
+.song-lyrics .lyrics { max-height: none; overflow: visible; }
 .status { min-height: 1.2em; color: var(--text-2); font-size: .875rem; margin: 6px 0 0; }
 
 /* ---------- Música / listas ---------- */

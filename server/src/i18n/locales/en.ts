@@ -106,6 +106,7 @@ export const en: Dict = {
   'album.description': 'Songs and lyrics from the album {album}, by {artist}.',
 
   'song.eyebrow': 'Lyrics',
+  'song.duration': 'Duration',
   'song.moreFrom': 'More from {album}',
   'song.description': 'Lyrics of {song}, {artist}.',
 

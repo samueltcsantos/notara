@@ -108,6 +108,7 @@ export const tl: Dict = {
   'album.description': 'Mga kanta at liriko mula sa album na {album}, ni {artist}.',
 
   'song.eyebrow': 'Liriko',
+  'song.duration': 'Haba',
   'song.moreFrom': 'Iba pa mula sa {album}',
   'song.description': 'Liriko ng {song}, {artist}.',
 

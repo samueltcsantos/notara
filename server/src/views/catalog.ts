@@ -235,7 +235,7 @@ export function albumPage(a: ArtistView, al: Album): string {
 
 export function songPage(
   artistSlug: string, artistName: string,
-  song: { id: string; title: string; slug: string },
+  song: { id: string; title: string; slug: string; duration_seconds?: number | null },
   album: { title: string; slug: string; tracks?: { title: string; slug: string; track_number: number }[] } | null,
   content: LyricsContent | null,
 ): string {
@@ -245,9 +245,10 @@ export function songPage(
 <header class="page-head">
   <p class="eyebrow">${esc(t('song.eyebrow'))}</p>
   <h1 class="song-title">${esc(song.title)}</h1>
-  <p class="page-sub"><a href="/artista/${esc(artistSlug)}">${esc(artistName)}</a></p>
+  <p class="page-sub"><a href="/artista/${esc(artistSlug)}">${esc(artistName)}</a>${song.duration_seconds
+    ? ` · <span class="dur"><span class="sr-only">${esc(t('song.duration'))} </span>${esc(fmtDur(song.duration_seconds))}</span>` : ''}</p>
 </header>
-${content ? lyricsPanel(song.id, content) : `<section class="empty-state"><p>${esc(t('lyrics.notPublished'))}</p><p><a class="btn btn-ghost" href="/artista/${esc(artistSlug)}">${esc(t('lyrics.otherSongs'))}</a></p></section>`}
+${content ? `<div class="song-lyrics">${lyricsPanel(song.id, content)}</div>` : `<section class="empty-state"><p>${esc(t('lyrics.notPublished'))}</p><p><a class="btn btn-ghost" href="/artista/${esc(artistSlug)}">${esc(t('lyrics.otherSongs'))}</a></p></section>`}
 ${others.length ? `<section class="more"><h2>${esc(t('song.moreFrom', { album: album!.title }))}</h2><ul class="list">${others.map((o) =>
     `<li><span class="num">${o.track_number}</span><a href="/musica/${esc(artistSlug)}/${esc(o.slug)}">${esc(o.title)}</a></li>`).join('')}</ul></section>` : ''}`;
   return page(`${song.title} — ${artistName}`, body, { active: 'artistas', description: t('song.description', { song: song.title, artist: artistName }) });
