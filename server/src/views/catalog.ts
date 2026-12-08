@@ -1,6 +1,7 @@
 import { artistAvatar, count, esc, fmtDur, page } from './layout.ts';
 import { t, type Key } from '../i18n/index.ts';
 import type { LyricsContent } from '../services/lyrics.ts';
+import { groupSharedAlbums } from '../services/search-group.ts';
 import { lrcTextOf, plainTextOf } from '../services/lyrics.ts';
 import type { AlbumPage, AlbumRow, ArtistListItem, ArtistPage } from '../services/artists.ts';
 import { ALBUMS_PER_PAGE, ARTISTS_PER_PAGE } from '../services/artists.ts';
@@ -264,7 +265,10 @@ export function searchPage(q: string, r: { artists: { name: string; slug: string
 </form>`;
   if (q.length >= 2) {
     body += sec(esc(t('search.artists')), r.artists.map((a) => `<li><a href="/artista/${esc(a.slug)}">${esc(a.name)}</a></li>`));
-    body += sec(esc(t('search.albums')), r.albums.map((a) => `<li><a href="/album/${esc(a.artist_slug)}/${esc(a.slug)}">${esc(a.title)}</a><small class="muted">${esc(a.artist)}</small></li>`));
+    // Disco de dois ou mais artistas aparece uma vez, com o link do álbum em cada artista.
+    body += sec(esc(t('search.albums')), groupSharedAlbums(r.albums).map((a) => `<li><a href="/album/${esc(a.artists[0]!.slug)}/${esc(a.slug)}">${esc(a.title)}</a><small class="muted">${
+      a.artists.length === 1 ? esc(a.artists[0]!.name)
+        : a.artists.map((ar) => `<a href="/album/${esc(ar.slug)}/${esc(a.slug)}">${esc(ar.name)}</a>`).join(' · ')}</small></li>`));
     body += sec(esc(t('search.songs')), r.songs.map((s) => `<li><a href="/musica/${esc(s.artist_slug)}/${esc(s.slug)}">${esc(s.title)}</a><small class="muted">${esc(s.artist)}</small></li>`));
     if (!r.artists.length && !r.albums.length && !r.songs.length) {
       body += `<section class="empty-state"><p>${esc(t('search.nothing'))}</p><p><a class="btn btn-ghost" href="/artistas">${esc(t('search.seeArtists'))}</a></p></section>`;
