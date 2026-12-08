@@ -20,7 +20,9 @@ export const pt = {
   'lang.choose': 'Escolher idioma',
 
   'footer.base': 'Notara · catálogo em construção',
-  'footer.community': 'letras enviadas pela comunidade (LRCLIB); para pedir remoção, entre em contato',
+  'footer.community': 'letras enviadas pela comunidade (LRCLIB); para pedir remoção,',
+  'footer.contact': 'entre em contato',
+  'footer.contactSubject': 'Pedido de remoção de letra',
   'footer.noLicense': 'letras sem licença confirmada não são publicadas',
 
   'notfound.title': 'Não encontrado',

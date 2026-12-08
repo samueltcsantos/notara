@@ -21,7 +21,9 @@ export const ceb: Dict = {
   'lang.choose': 'Pilia ang pinulongan',
 
   'footer.base': 'Notara · katalogo nga gihimo pa',
-  'footer.community': 'mga liriko nga gipadala sa komunidad (LRCLIB); aron ipatangtang, kontaka kami',
+  'footer.community': 'mga liriko nga gipadala sa komunidad (LRCLIB); aron ipatangtang,',
+  'footer.contact': 'kontaka kami',
+  'footer.contactSubject': 'Hangyo nga ipatangtang ang liriko',
   'footer.noLicense': 'dili gipatik ang mga liriko nga walay kumpirmadong lisensya',
 
   'notfound.title': 'Wala makit-i',

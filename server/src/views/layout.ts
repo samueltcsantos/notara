@@ -1,4 +1,5 @@
 import { t, tn, htmlLang, jsMessages, currentLocale, LOCALES, LOCALE_NAMES, type Key } from '../i18n/index.ts';
+import { CONTACT_EMAIL } from '../config/billing.ts';
 
 export const esc = (s: unknown): string =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -70,7 +71,9 @@ export function page(title: string, body: string, opts: { q?: string; descriptio
   </div>
 </header>
 <main id="conteudo" class="container">${body}</main>
-<footer class="footer"><p>${esc(t('footer.base'))} · ${esc(t(process.env.SHOW_DRAFT === 'true' ? 'footer.community' : 'footer.noLicense'))} · ${new Date().getFullYear()}</p><nav class="legal-links" aria-label="${esc(t('footer.institutional'))}"><a href="/docs">${esc(t('footer.docs'))}</a> · <a href="/termos">${esc(t('footer.terms'))}</a> · <a href="/privacidade">${esc(t('footer.privacy'))}</a></nav></footer>
+<footer class="footer"><p>${esc(t('footer.base'))} · ${process.env.SHOW_DRAFT === 'true'
+    ? `${esc(t('footer.community'))} <a href="mailto:${esc(CONTACT_EMAIL)}?subject=${encodeURIComponent(t('footer.contactSubject'))}">${esc(t('footer.contact'))}</a>`
+    : esc(t('footer.noLicense'))} · ${new Date().getFullYear()}</p><nav class="legal-links" aria-label="${esc(t('footer.institutional'))}"><a href="/docs">${esc(t('footer.docs'))}</a> · <a href="/termos">${esc(t('footer.terms'))}</a> · <a href="/privacidade">${esc(t('footer.privacy'))}</a></nav></footer>
 ${main('bottom-nav')}
 <script src="/app.js?v=4" defer></script>
 </body></html>`;
