@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hashPassword, verifyPassword } from '../src/services/auth.ts';
 import { sniffImage } from '../src/services/artists.ts';
-import { plainTextOf, lrcTextOf } from '../src/services/lyrics.ts';
+import { plainTextOf, lrcTextOf, lrcDisplayOf } from '../src/services/lyrics.ts';
 
 test('senha: hash scrypt verifica a senha certa e recusa a errada', async () => {
   const h = await hashPassword('senha-de-teste-123');
@@ -128,4 +128,11 @@ test('i18n: páginas novas renderizam em todos os idiomas sem chave crua nem und
     });
   }
   runWithLocale('en', () => assert.match(docsPage(), /API documentation/));
+});
+
+test('letra: linha LRC só com tempo some da leitura, mas fica no .lrc (marca fim de trecho)', () => {
+  const c = { plain: null, synced: '[01:30.10] Temos todo o tempo do mundo\n[01:33.67]\n[01:40.00] Todos os dias\n[01:41.00][01:50.00] refrão' };
+  assert.equal(lrcDisplayOf(c), '[01:30.10] Temos todo o tempo do mundo\n[01:40.00] Todos os dias\n[01:41.00][01:50.00] refrão');
+  assert.ok(lrcTextOf(c)!.includes('[01:33.67]'));
+  assert.equal(lrcDisplayOf({ plain: 'só texto', synced: null }), null);
 });
