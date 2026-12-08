@@ -129,3 +129,14 @@ test('i18n: páginas novas renderizam em todos os idiomas sem chave crua nem und
   }
   runWithLocale('en', () => assert.match(docsPage(), /API documentation/));
 });
+
+// ---------- Painel de letra sob demanda (QA 2026-12-06: "Letra ainda não disponível" em todas as faixas) ----------
+import { lyricsPanel } from '../src/views/catalog.ts';
+
+test('painel sob demanda nasce "Carregando", não "não disponível"; com conteúdo sem LRC avisa de verdade', () => {
+  const lazy = lyricsPanel('00000000-0000-0000-0000-000000000000', null);
+  assert.ok(lazy.includes('Carregando letra'));
+  assert.ok(!lazy.includes('ainda não disponível') && !lazy.includes('não tem versão sincronizada'));
+  const real = lyricsPanel('00000000-0000-0000-0000-000000000000', { plain: 'Só por amor', synced: null });
+  assert.ok(real.includes('Só por amor') && real.includes('não tem versão sincronizada'));
+});
