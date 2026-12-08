@@ -118,6 +118,10 @@ export const en: Dict = {
   'search.nothing': 'Nothing found. Try another term or browse the list.',
   'search.seeArtists': 'See artists',
   'search.min': 'Type at least 2 characters.',
+  'search.tipsTitle': 'Search tips',
+  'search.tipName': 'Search by artist, album or song name.',
+  'search.tipAccent': 'Accents and capitals don’t matter: “voce” also finds “você”.',
+  'search.examples': 'Try:',
   'search.pageTitle': 'Search: {q}',
 
   'field.name': 'Name',

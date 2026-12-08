@@ -118,6 +118,10 @@ export const es: Dict = {
   'search.nothing': 'No se encontró nada. Prueba otro término o navega por la lista.',
   'search.seeArtists': 'Ver artistas',
   'search.min': 'Escribe al menos 2 letras.',
+  'search.tipsTitle': 'Consejos de búsqueda',
+  'search.tipName': 'Busca por el nombre del artista, del álbum o de la canción.',
+  'search.tipAccent': 'Los acentos y las mayúsculas no importan: “voce” también encuentra “você”.',
+  'search.examples': 'Prueba:',
   'search.pageTitle': 'Búsqueda: {q}',
 
   'field.name': 'Nombre',

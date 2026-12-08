@@ -120,6 +120,10 @@ export const tl: Dict = {
   'search.nothing': 'Walang nahanap. Sumubok ng ibang salita o tingnan ang listahan.',
   'search.seeArtists': 'Tingnan ang mga artista',
   'search.min': 'Mag-type ng hindi bababa sa 2 titik.',
+  'search.tipsTitle': 'Mga tip sa paghahanap',
+  'search.tipName': 'Maghanap gamit ang pangalan ng artist, album o kanta.',
+  'search.tipAccent': 'Hindi mahalaga ang accent at malalaking titik: nahahanap din ng “voce” ang “você”.',
+  'search.examples': 'Subukan:',
   'search.pageTitle': 'Paghahanap: {q}',
 
   'field.name': 'Pangalan',
