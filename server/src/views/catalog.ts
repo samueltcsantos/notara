@@ -13,6 +13,9 @@ export function lyricsPanel(songId: string, content: LyricsContent | null): stri
   const plain = content ? plainTextOf(content) : null;
   const lrc = content ? lrcTextOf(content) : null;
   const loaded = content ? ' data-loaded="1"' : '';
+  // Sem conteúdo = painel sob demanda (lista de faixas): o JS busca a letra ao abrir. Até lá diz "Carregando",
+  // não "não disponível" (quem lê o HTML sem JS, como o Google, via todas as letras como inexistentes).
+  const empty = (key: Key) => `<span class="muted">${esc(t(content ? key : 'lyrics.loading'))}</span>`;
   return `<div class="panel" data-song-id="${esc(songId)}"${loaded}>
   <div class="tabs" role="tablist" aria-label="${esc(t('lyrics.format'))}">
     <button type="button" role="tab" id="t-${esc(songId)}-texto" aria-controls="p-${esc(songId)}-texto" aria-selected="true" data-tab="texto">${esc(t('lyrics.tabText'))}</button>
@@ -23,8 +26,8 @@ export function lyricsPanel(songId: string, content: LyricsContent | null): stri
     <a class="btn btn-ghost" href="/download/letra/${esc(songId)}.txt" download>${esc(t('lyrics.downloadTxt'))}</a>
     <a class="btn btn-ghost" href="/download/letra/${esc(songId)}.lrc" download>${esc(t('lyrics.downloadLrc'))}</a>
   </div>
-  <pre class="lyrics" role="tabpanel" id="p-${esc(songId)}-texto" aria-labelledby="t-${esc(songId)}-texto" data-pane="texto">${plain ? esc(plain) : `<span class="muted">${esc(t('lyrics.unavailable'))}</span>`}</pre>
-  <pre class="lyrics" role="tabpanel" id="p-${esc(songId)}-lrc" aria-labelledby="t-${esc(songId)}-lrc" data-pane="lrc" hidden>${lrc ? esc(lrc) : `<span class="muted">${esc(t('lyrics.noSynced'))}</span>`}</pre>
+  <pre class="lyrics" role="tabpanel" id="p-${esc(songId)}-texto" aria-labelledby="t-${esc(songId)}-texto" data-pane="texto">${plain ? esc(plain) : empty('lyrics.unavailable')}</pre>
+  <pre class="lyrics" role="tabpanel" id="p-${esc(songId)}-lrc" aria-labelledby="t-${esc(songId)}-lrc" data-pane="lrc" hidden>${lrc ? esc(lrc) : empty('lyrics.noSynced')}</pre>
   <p class="status" aria-live="polite" data-status></p>
 </div>`;
 }
