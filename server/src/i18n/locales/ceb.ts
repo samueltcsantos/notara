@@ -120,6 +120,10 @@ export const ceb: Dict = {
   'search.nothing': 'Walay nakit-an. Sulayi ang laing pulong o tan-awa ang lista.',
   'search.seeArtists': 'Tan-awa ang mga artista',
   'search.min': 'Pag-type og labing menos 2 ka letra.',
+  'search.tipsTitle': 'Mga tip sa pagpangita',
+  'search.tipName': 'Pangitaa pinaagi sa ngalan sa artist, album o kanta.',
+  'search.tipAccent': 'Dili importante ang accent ug dagkong letra: makit-an usab sa “voce” ang “você”.',
+  'search.examples': 'Sulayi:',
   'search.pageTitle': 'Pagpangita: {q}',
 
   'field.name': 'Ngalan',
