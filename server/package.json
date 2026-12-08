@@ -9,6 +9,7 @@
     "ingest:artist": "node --import tsx scripts/ingest/ingest-artist.ts",
     "import:artist": "node --import tsx scripts/ingest/import-artist.ts",
     "register:manifest": "node --import tsx scripts/ingest/register-manifest.ts",
+    "trocar:letras": "node --import tsx scripts/ingest/trocar-letras.ts",
     "limpar:catalogo": "node --import tsx scripts/maintenance/limpar-catalogo.ts",
     "spaces:roundtrip": "node --import tsx scripts/ingest/spaces-roundtrip.ts",
     "typecheck": "tsc --noEmit",

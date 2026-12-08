@@ -12,7 +12,7 @@ if (!TEST_DB) {
   process.env.DATABASE_URL = TEST_DB;
   const { pool } = await import('../src/db/pool.ts');
   const { cleanArtistBySlug } = await import('../src/services/catalog-cleanup.ts');
-  const { upsertTrack } = await import('../src/services/ingest.ts');
+  const { upsertTrack, upsertLyrics, findSongBySource } = await import('../src/services/ingest.ts');
 
   const tag = randomUUID().slice(0, 8);
   const slug = `legiao-teste-${tag}`;
@@ -96,5 +96,18 @@ if (!TEST_DB) {
     const novo = await upsertTrack(slug, 'dois', { title: 'Há Tempos.mp3', source: { name: 'lrclib', id: `${tag}-ht` } });
     assert.equal(novo.merged, false);
     assert.equal((await pool.query('SELECT title, title_key FROM songs WHERE id = $1', [novo.id])).rows[0].title, 'Há Tempos');
+  });
+
+  test('troca de letra (F1.7): acha pela fonte e recusa letra que já mudou ou que perderia a LRC', async () => {
+    const s = await findSongBySource('lrclib', `${tag}-1`);   // "Eu Sei" (ficou com a letra sincronizada da duplicata)
+    assert.ok(s);
+    assert.equal(s.lyricsSourceId, `k-${tag}-4`);
+    assert.equal(s.hasSynced, true);
+    await assert.rejects(upsertLyrics(s.id, { synced: '[00:01.00] x', sourceName: 'lrclib', sourceId: 'novo', replace: true, expectSourceId: 'outra' }),
+      /mudou desde a análise/);
+    await assert.rejects(upsertLyrics(s.id, { plain: 'só texto', sourceName: 'lrclib', sourceId: 'novo', replace: true, expectSourceId: `k-${tag}-4` }),
+      /perder a letra sincronizada/);
+    await assert.rejects(upsertLyrics(s.id, { synced: '[00:01.00] x', replace: true, expectSourceId: `k-${tag}-4` }), /sourceId/);
+    assert.equal(await findSongBySource('lrclib', 'nao-existe'), null);
   });
 }

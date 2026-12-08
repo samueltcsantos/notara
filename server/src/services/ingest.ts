@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { pool } from '../db/pool.ts';
 import { slugify } from '../slug.ts';
 import { putObject, objectUrl, NOTARA_PREFIX } from '../storage/spaces.ts';
-import { ValidationError } from './artists.ts';
+import { ConflictError, ValidationError } from './artists.ts';
 import { cleanAlbumTitle, cleanSongTitle, gluedNumberStem, songTitleKey } from './titles.ts';
 
 // Escrita do catálogo via REST (usada pelo script de importação). Tudo idempotente (upsert por chave natural).
@@ -153,6 +153,18 @@ export async function upsertTrack(artistSlug: string, albumSlug: string, b: Reco
   } finally { c.release(); }
 }
 
+/** Música pela fonte da importação, com a fonte da letra atual (para a troca com expectSourceId). */
+export async function findSongBySource(name: string, id: string) {
+  const n = text(name, 40, 'name')!, i = text(id, 80, 'id')!;
+  const r = await pool.query(
+    `SELECT s.id, s.slug, s.title, s.duration_seconds, l.source_id lyrics_source_id, l.has_plain, l.has_synced
+       FROM songs s LEFT JOIN lyrics l ON l.song_id = s.id AND l.version_number = 1
+      WHERE s.source_name = $1 AND s.source_id = $2`, [n, i]);
+  const x = r.rows[0];
+  return x ? { id: x.id as string, slug: x.slug as string, title: x.title as string, durationSeconds: x.duration_seconds as number | null,
+    lyricsSourceId: x.lyrics_source_id as string | null, hasPlain: !!x.has_plain, hasSynced: !!x.has_synced } : null;
+}
+
 export const LYRICS_MAX_CHARS = 100_000;
 
 /** Grava a letra no Spaces (content-addressed, gzip) e registra a referência. Versão 1 por música; reenvio atualiza. */
@@ -163,13 +175,22 @@ export async function upsertLyrics(songId: string, b: Record<string, unknown>) {
   const lang = text(b.languageCode, 10, 'languageCode', false);
   const sName = text(b.sourceName, 40, 'sourceName', false);
   const sId = text(b.sourceId, 80, 'sourceId', false);
+  // Troca explícita (letra por consenso, F1.7): replace=true + expectSourceId = fonte da letra que está lá agora.
+  // Se a letra já mudou desde a análise, recusa (409) em vez de sobrescrever às cegas.
+  const replace = b.replace === true;
+  const expect = replace ? text(b.expectSourceId, 80, 'expectSourceId') : null;
+  const dur = replace ? int(b.durationSeconds, 1, 36000, 'durationSeconds') : null;
+  if (replace && (!sId || !synced && !plain)) throw new ValidationError('replace exige sourceId e letra.');
   const s = await pool.query('SELECT 1 FROM songs WHERE id=$1', [songId]);
   if (!s.rowCount) throw new NotFoundError('Música não encontrada.');
-  // Letra de OUTRA fonte (duplicata juntada pela chave do título) não substitui uma letra igual ou melhor.
   const cur = (await pool.query('SELECT id, source_id, has_plain, has_synced FROM lyrics WHERE song_id=$1 AND version_number=1', [songId])).rows[0] as
     { id: string; source_id: string | null; has_plain: boolean; has_synced: boolean } | undefined;
   const rank = (p: boolean, sy: boolean) => (sy ? 2 : 0) + (p ? 1 : 0);
-  if (cur && sId && cur.source_id && cur.source_id !== sId && rank(!!plain, !!synced) <= rank(cur.has_plain, cur.has_synced)) {
+  if (replace) {
+    if (!cur || cur.source_id !== expect) throw new ConflictError('A letra mudou desde a análise (expectSourceId não confere).');
+    if (cur.has_synced && !synced) throw new ValidationError('A troca não pode perder a letra sincronizada.');
+  } else if (cur && sId && cur.source_id && cur.source_id !== sId && rank(!!plain, !!synced) <= rank(cur.has_plain, cur.has_synced)) {
+    // Letra de OUTRA fonte (duplicata juntada pela chave do título) não substitui uma letra igual ou melhor.
     return { id: cur.id, created: false, kept: true, rightsStatus: 'unknown', editorialStatus: 'draft' };
   }
 
@@ -185,9 +206,12 @@ export async function upsertLyrics(songId: string, b: Record<string, unknown>) {
      ON CONFLICT (song_id, version_number) DO UPDATE SET
        language_code = COALESCE(EXCLUDED.language_code, lyrics.language_code),
        has_plain = EXCLUDED.has_plain, has_synced = EXCLUDED.has_synced,
+       source_name = COALESCE(EXCLUDED.source_name, lyrics.source_name), source_id = COALESCE(EXCLUDED.source_id, lyrics.source_id),
        content_key = EXCLUDED.content_key, content_url = EXCLUDED.content_url,
        content_sha256 = EXCLUDED.content_sha256, content_size = EXCLUDED.content_size, updated_at = now()
      RETURNING id, (xmax = 0) AS created`,
     [songId, lang, sName, sId, !!plain, !!synced, key, objectUrl(key), sha, body.length]);
+  // Outra gravação (tempos da LRC são dela): a duração da música passa a ser a dessa gravação.
+  if (replace && dur) await pool.query('UPDATE songs SET duration_seconds=$2, updated_at=now() WHERE id=$1', [songId, dur]);
   return { id: r.rows[0].id as string, created: r.rows[0].created as boolean, sha256: sha, rightsStatus: 'unknown', editorialStatus: 'draft' };
 }
