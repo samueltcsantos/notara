@@ -21,7 +21,9 @@ export const tl: Dict = {
   'lang.choose': 'Pumili ng wika',
 
   'footer.base': 'Notara · katalogong binubuo pa',
-  'footer.community': 'mga lirikong ipinadala ng komunidad (LRCLIB); para ipatanggal, makipag-ugnayan sa amin',
+  'footer.community': 'mga lirikong ipinadala ng komunidad (LRCLIB); para ipatanggal,',
+  'footer.contact': 'makipag-ugnayan sa amin',
+  'footer.contactSubject': 'Hiling na ipatanggal ang liriko',
   'footer.noLicense': 'hindi inilalathala ang mga lirikong walang kumpirmadong lisensya',
 
   'notfound.title': 'Hindi nahanap',

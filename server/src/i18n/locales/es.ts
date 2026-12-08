@@ -19,7 +19,9 @@ export const es: Dict = {
   'lang.choose': 'Elegir idioma',
 
   'footer.base': 'Notara · catálogo en construcción',
-  'footer.community': 'letras enviadas por la comunidad (LRCLIB); para solicitar su retiro, contáctanos',
+  'footer.community': 'letras enviadas por la comunidad (LRCLIB); para solicitar su retiro,',
+  'footer.contact': 'contáctanos',
+  'footer.contactSubject': 'Solicitud de retiro de letra',
   'footer.noLicense': 'las letras sin licencia confirmada no se publican',
 
   'notfound.title': 'No encontrado',
