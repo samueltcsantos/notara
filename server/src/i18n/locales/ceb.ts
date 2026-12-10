@@ -108,7 +108,14 @@ export const ceb: Dict = {
   'album.description': 'Mga kanta ug liriko gikan sa album nga {album}, ni {artist}.',
 
   'song.eyebrow': 'Liriko',
+  'song.duration': 'Gidugayon',
   'song.moreFrom': 'Dugang gikan sa {album}',
+  'song.moreFromArtist': 'Dugang gikan kang {artist}',
+  'song.allFromArtist': 'Tan-awa ang tanang kanta ni {artist}',
+  'song.source': 'Gigikanan sa liriko: {source}',
+  'song.sourceCommunity': 'Gigikanan sa liriko: {source}, gipadala sa komunidad',
+  'song.report': 'Ireport ang sayop o hangyoa nga tangtangon',
+  'song.reportSubject': 'Liriko: {song} — {artist}',
   'song.description': 'Liriko sa {song}, {artist}.',
 
   'search.eyebrow': 'Pagpangita',

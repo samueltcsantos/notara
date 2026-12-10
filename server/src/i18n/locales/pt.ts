@@ -107,7 +107,14 @@ export const pt = {
   'album.description': 'Músicas e letras do álbum {album}, de {artist}.',
 
   'song.eyebrow': 'Letra',
+  'song.duration': 'Duração',
   'song.moreFrom': 'Mais de {album}',
+  'song.moreFromArtist': 'Mais de {artist}',
+  'song.allFromArtist': 'Ver todas as músicas de {artist}',
+  'song.source': 'Fonte da letra: {source}',
+  'song.sourceCommunity': 'Fonte da letra: {source}, enviada pela comunidade',
+  'song.report': 'Informar erro ou pedir remoção',
+  'song.reportSubject': 'Letra: {song} — {artist}',
   'song.description': 'Letra de {song}, {artist}.',
 
   'search.eyebrow': 'Busca',

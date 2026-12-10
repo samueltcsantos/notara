@@ -12,6 +12,7 @@ export interface SongLyrics {
   songTitle: string;
   artistName: string;
   artistSlug: string;
+  sourceName: string | null;
   content: LyricsContent;
 }
 
@@ -42,7 +43,7 @@ async function fetchContent(key: string, sha256: string | null): Promise<LyricsC
 /** Letra mais recente de uma música, respeitando o gate de rascunho (SHOW_DRAFT). */
 export async function getSongLyrics(songId: string): Promise<SongLyrics | null> {
   const r = await pool.query(
-    `SELECT s.id, s.title, ar.name artist_name, ar.slug artist_slug, l.content_key, l.content_sha256
+    `SELECT s.id, s.title, ar.name artist_name, ar.slug artist_slug, l.content_key, l.content_sha256, l.source_name
        FROM songs s
        JOIN artists ar ON ar.id = s.primary_artist_id
        JOIN lyrics l ON l.song_id = s.id
@@ -59,6 +60,7 @@ export async function getSongLyrics(songId: string): Promise<SongLyrics | null> 
     songTitle: row.title,
     artistName: row.artist_name,
     artistSlug: row.artist_slug,
+    sourceName: row.source_name ?? null,
     content,
   };
 }

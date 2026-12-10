@@ -22,6 +22,7 @@ import {
 import { getSongLyrics, plainTextOf, lrcTextOf, downloadName } from './services/lyrics.ts';
 import { artistPage, albumPage, artistsPage, songPage, homePage, searchPage } from './views/catalog.ts';
 import { adminPage, editArtistPage, editAlbumPage } from './views/admin.ts';
+import { getArtistHighlights } from './services/related.ts';
 import { notFound, messagePage, fillNav } from './views/layout.ts';
 import {
   t, isKey, isLocale, runWithLocale, fromAcceptLanguage, DEFAULT_LOCALE, LOCALE_COOKIE, type Locale,
@@ -184,7 +185,7 @@ app.get('/album/:artist/:album', wrap(async (req, res) => {
 
 app.get('/musica/:artist/:song', wrap(async (req, res) => {
   const r = await pool.query(
-    `SELECT s.id, s.title, s.slug, ar.name artist_name, ar.slug artist_slug FROM songs s
+    `SELECT s.id, s.title, s.slug, s.duration_seconds, ar.id artist_id, ar.name artist_name, ar.slug artist_slug FROM songs s
        JOIN artists ar ON ar.id = s.primary_artist_id WHERE ar.slug = $1 AND s.slug = $2`,
     [req.params.artist, req.params.song],
   );
@@ -194,11 +195,12 @@ app.get('/musica/:artist/:song', wrap(async (req, res) => {
     'SELECT al.id, al.title, al.slug FROM album_tracks at JOIN albums al ON al.id = at.album_id WHERE at.song_id = $1 LIMIT 1', [s.id])).rows[0];
   if (alb) {
     alb.tracks = (await pool.query(
-      `SELECT s.title, s.slug, at.track_number FROM album_tracks at JOIN songs s ON s.id = at.song_id
+      `SELECT s.id, s.title, s.slug, at.track_number FROM album_tracks at JOIN songs s ON s.id = at.song_id
         WHERE at.album_id = $1 ORDER BY at.disc_number, at.track_number`, [alb.id])).rows;
   }
   const ly = await getSongLyrics(s.id);
-  res.send(songPage(s.artist_slug, s.artist_name, { id: s.id, title: s.title, slug: s.slug }, alb ?? null, ly?.content ?? null));
+  const related = await getArtistHighlights(s.artist_id, alb?.id ?? null, [s.id, ...(alb?.tracks ?? []).map((x: { id: string }) => x.id)]);
+  res.send(songPage(s.artist_slug, s.artist_name, { id: s.id, title: s.title, slug: s.slug, duration_seconds: s.duration_seconds }, alb ?? null, ly?.content ?? null, related, ly?.sourceName ?? null));
 }));
 
 // Foto: proxy (bucket privado). Cache curto e imutável: o nome do objeto é o sha256.
