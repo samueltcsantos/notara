@@ -19,7 +19,9 @@ export const en: Dict = {
   'lang.choose': 'Choose language',
 
   'footer.base': 'Notara · catalog under construction',
-  'footer.community': 'lyrics submitted by the community (LRCLIB); to request removal, contact us',
+  'footer.community': 'lyrics submitted by the community (LRCLIB); to request removal,',
+  'footer.contact': 'contact us',
+  'footer.contactSubject': 'Lyrics removal request',
   'footer.noLicense': 'lyrics without a confirmed license are not published',
 
   'notfound.title': 'Not found',
