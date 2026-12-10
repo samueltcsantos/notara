@@ -2,7 +2,7 @@ import { artistAvatar, count, esc, fmtDur, page } from './layout.ts';
 import { t, type Key } from '../i18n/index.ts';
 import { CONTACT_EMAIL } from '../config/billing.ts';
 import type { LyricsContent } from '../services/lyrics.ts';
-import { lrcTextOf, plainTextOf } from '../services/lyrics.ts';
+import { lrcDisplayOf, plainTextOf } from '../services/lyrics.ts';
 import type { AlbumPage, AlbumRow, ArtistListItem, ArtistPage } from '../services/artists.ts';
 import { ALBUMS_PER_PAGE, ARTISTS_PER_PAGE } from '../services/artists.ts';
 
@@ -12,7 +12,7 @@ export const albumType = (type: string): string | null => (ALBUM_TYPES.includes(
 /** Painel de letra: abas Texto / LRC, copiar e baixar. Carregado sob demanda pelo app.js quando não vier preenchido. */
 export function lyricsPanel(songId: string, content: LyricsContent | null): string {
   const plain = content ? plainTextOf(content) : null;
-  const lrc = content ? lrcTextOf(content) : null;
+  const lrc = content ? lrcDisplayOf(content) : null;
   const loaded = content ? ' data-loaded="1"' : '';
   return `<div class="panel" data-song-id="${esc(songId)}"${loaded}>
   <div class="tabs" role="tablist" aria-label="${esc(t('lyrics.format'))}">

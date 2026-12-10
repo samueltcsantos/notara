@@ -77,6 +77,17 @@ export function lrcTextOf(c: LyricsContent): string | null {
   return c.synced ? c.synced.trim() : null;
 }
 
+/**
+ * LRC para LER na página: sem as linhas só com tempo ("[01:33.67]"). No padrão LRC essas linhas marcam o fim
+ * da linha anterior (trecho instrumental), então continuam no .lrc baixado e na API (karaokê do SONORA usa);
+ * na leitura elas só aparecem como linha vazia com número.
+ */
+export function lrcDisplayOf(c: LyricsContent): string | null {
+  const lrc = lrcTextOf(c);
+  if (!lrc) return null;
+  return lrc.split(/\r?\n/).filter((l) => !/^(\s*\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\])+\s*$/.test(l)).join('\n');
+}
+
 export function downloadName(artistName: string, songTitle: string, ext: 'txt' | 'lrc'): string {
   return `${slugify(artistName)}-${slugify(songTitle)}.${ext}`;
 }

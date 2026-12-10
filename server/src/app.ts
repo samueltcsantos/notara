@@ -19,7 +19,7 @@ import {
   getAlbumsPage, getAlbum, updateAlbum, getAlbumCover,
   ValidationError, ConflictError, PHOTO_MAX_BYTES,
 } from './services/artists.ts';
-import { getSongLyrics, plainTextOf, lrcTextOf, downloadName } from './services/lyrics.ts';
+import { getSongLyrics, plainTextOf, lrcTextOf, lrcDisplayOf, downloadName } from './services/lyrics.ts';
 import { artistPage, albumPage, artistsPage, songPage, homePage, searchPage } from './views/catalog.ts';
 import { adminPage, editArtistPage, editAlbumPage } from './views/admin.ts';
 import { getArtistHighlights } from './services/related.ts';
@@ -223,7 +223,7 @@ app.get('/dados/letra/:id', wrap(async (req, res) => {
   const ly = await getSongLyrics(req.params.id);
   if (!ly) return res.status(404).json({ error: 'letra indisponível' });
   res.set('Cache-Control', 'private, max-age=300').json({
-    songId: ly.songId, plain: plainTextOf(ly.content), synced: lrcTextOf(ly.content),
+    songId: ly.songId, plain: plainTextOf(ly.content), synced: lrcDisplayOf(ly.content),   // painel = leitura
   });
 }));
 
