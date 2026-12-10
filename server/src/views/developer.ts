@@ -45,16 +45,19 @@ export interface DashboardData {
 }
 
 /** Gráfico de barras em SVG (atributos, não style inline, por causa da CSP). */
-function barsSvg(days: DashboardData['daily']): string {
+export function barsSvg(days: DashboardData['daily']): string {
   const W = 600, H = 140, PAD = 4;
-  const max = Math.max(1, ...days.map((d) => d.requests));
+  const peak = Math.max(0, ...days.map((d) => d.requests));   // o valor real, para o texto
+  const total = days.reduce((n, d) => n + d.requests, 0);
+  const max = Math.max(1, peak);                               // só para a escala (evita dividir por zero)
+  const label = total ? t('dev.barsLabel', { total: fmtInt(total), n: fmtInt(peak) }) : t('dev.barsLabelEmpty');
   const bw = (W - PAD * (days.length - 1)) / days.length;
   const bars = days.map((d, i) => {
     const h = Math.round((d.requests / max) * (H - 18));
     const x = i * (bw + PAD);
     return `<rect x="${x.toFixed(1)}" y="${H - 18 - h}" width="${bw.toFixed(1)}" height="${h}" rx="2"><title>${esc(t('dev.barTitle', { day: d.day, n: fmtInt(d.requests) }))}</title></rect>`;
   }).join('');
-  return `<svg class="bars" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('dev.barsLabel', { n: fmtInt(max) }))}">${bars}<line x1="0" x2="${W}" y1="${H - 18}" y2="${H - 18}" class="axis"/><text x="0" y="${H - 4}" class="axis-label">${esc(days[0]?.day.slice(5) ?? '')}</text><text x="${W}" y="${H - 4}" text-anchor="end" class="axis-label">${esc(days.at(-1)?.day.slice(5) ?? '')}</text></svg>`;
+  return `<svg class="bars" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${bars}<line x1="0" x2="${W}" y1="${H - 18}" y2="${H - 18}" class="axis"/><text x="0" y="${H - 4}" class="axis-label">${esc(days[0]?.day.slice(5) ?? '')}</text><text x="${W}" y="${H - 4}" text-anchor="end" class="axis-label">${esc(days.at(-1)?.day.slice(5) ?? '')}</text></svg>`;
 }
 
 type Flash = { type: 'ok' | 'erro'; text: string };
