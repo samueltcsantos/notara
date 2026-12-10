@@ -271,6 +271,9 @@ ${artistSongs.length ? `<section class="more"><h2>${esc(t('song.moreFromArtist',
   return page(`${song.title} — ${artistName}`, body, { active: 'artistas', description: t('song.description', { song: song.title, artist: artistName }) });
 }
 
+// Nomes próprios: não se traduzem. Cada um traz resultado no catálogo atual.
+const SEARCH_EXAMPLES = ['Legião Urbana', 'Tempo Perdido', 'Elis Regina', 'Roberto Carlos', 'Queen', 'Bohemian Rhapsody', 'Acústico MTV'];
+
 export function searchPage(q: string, r: { artists: { name: string; slug: string }[]; albums: { title: string; slug: string; artist: string; artist_slug: string }[]; songs: { title: string; slug: string; artist: string; artist_slug: string }[] }): string {
   const sec = (t: string, li: string[]) => (li.length ? `<section class="result"><h2>${t} <small class="muted">${li.length}</small></h2><ul class="list">${li.join('')}</ul></section>` : '');
   let body = `
@@ -290,6 +293,15 @@ export function searchPage(q: string, r: { artists: { name: string; slug: string
     if (!r.artists.length && !r.albums.length && !r.songs.length) {
       body += `<section class="empty-state"><p>${esc(t('search.nothing'))}</p><p><a class="btn btn-ghost" href="/artistas">${esc(t('search.seeArtists'))}</a></p></section>`;
     }
-  } else if (q) body += `<p class="muted">${esc(t('search.min'))}</p>`;
+  } else {
+    if (q) body += `<p class="muted">${esc(t('search.min'))}</p>`;
+    // Estado vazio: dicas e exemplos que existem no catálogo (conferidos em produção em 2026-12-08).
+    body += `<section class="search-tips">
+  <h2>${esc(t('search.tipsTitle'))}</h2>
+  <ul class="muted"><li>${esc(t('search.tipName'))}</li><li>${esc(t('search.tipAccent'))}</li></ul>
+  <p>${esc(t('search.examples'))}</p>
+  <ul class="search-examples">${SEARCH_EXAMPLES.map((e) => `<li><a class="btn btn-ghost btn-sm" href="/busca?q=${encodeURIComponent(e)}">${esc(e)}</a></li>`).join('')}</ul>
+</section>`;
+  }
   return page(q ? t('search.pageTitle', { q }) : t('search.title'), body, { q, active: 'busca' });
 }

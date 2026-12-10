@@ -126,6 +126,10 @@ export const pt = {
   'search.nothing': 'Nada encontrado. Tente outro termo ou navegue pela lista.',
   'search.seeArtists': 'Ver artistas',
   'search.min': 'Digite ao menos 2 letras.',
+  'search.tipsTitle': 'Dicas de busca',
+  'search.tipName': 'Busque pelo nome do artista, do álbum ou da música.',
+  'search.tipAccent': 'Acento e maiúscula não importam: “voce” também encontra “você”.',
+  'search.examples': 'Experimente:',
   'search.pageTitle': 'Busca: {q}',
 
   'field.name': 'Nome',
