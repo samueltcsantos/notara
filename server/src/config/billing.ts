@@ -27,7 +27,7 @@ export const PIX_EXPIRES_SEC = 3600;
 /** Versão dos Termos aceitos no cadastro. Trocar quando o texto mudar. */
 export const TERMS_VERSION = '2026-12-03';
 /** Contato exibido nos Termos e na Política de Privacidade. */
-export const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'admin@otunac.com';
+export const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'contato@otunac.com';
 
 export const gatewayConfig = {
   url: (process.env.ABACATEPAY_URL || 'https://api.abacatepay.com/v2').replace(/\/+$/, ''),
