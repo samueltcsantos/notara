@@ -2,7 +2,8 @@ import express from 'express';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { ValidationError, ConflictError } from '../services/artists.ts';
 import { tIn } from '../i18n/index.ts';
-import { NotFoundError, upsertAlbum, upsertArtist, upsertLyrics, upsertTrack } from '../services/ingest.ts';
+import { linkSongsToAlbums } from '../services/album-links.ts';
+import { NotFoundError, findSongBySource, upsertAlbum, upsertArtist, upsertLyrics, upsertTrack } from '../services/ingest.ts';
 
 // REST de escrita para importação. Autenticação: Authorization: Bearer <INGEST_API_TOKEN>.
 // Sem o token configurado no servidor (>=24 chars), a API de escrita fica DESLIGADA (404).
@@ -44,6 +45,17 @@ export function ingestRouter(): express.Router {
   r.post('/artists/:artist/albums/:album/tracks', h(async (req) => {
     const s = await upsertTrack(slugParam(req.params.artist), slugParam(req.params.album), body(req));
     return { status: 200, body: s };
+  }));
+  // Acha a música pela fonte da importação (ex.: lrclib + id da faixa) e diz de qual fonte é a letra atual.
+  r.get('/songs/by-source/:name/:id', h(async (req) => {
+    const s = await findSongBySource(String(req.params.name), String(req.params.id));
+    if (!s) throw new NotFoundError('Música não encontrada.');
+    return { status: 200, body: s };
+  }));
+  r.post('/artists/:artist/album-links', h(async (req) => {
+    const b = body(req);
+    const rep = await linkSongsToAlbums(slugParam(req.params.artist), b.links as { album: string; title: string }[], b.dryRun === true);
+    return { status: 200, body: rep };
   }));
   r.post('/songs/:id/lyrics', h(async (req) => {
     if (!UUID.test(req.params.id!)) throw new ValidationError('Id inválido.');
