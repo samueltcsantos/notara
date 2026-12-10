@@ -262,6 +262,7 @@ export const es: Dict = {
   'docs.pricesHtml': 'Cada solicitud exitosa cuesta <strong>{cost} crédito</strong>. Los paquetes son:',
   'docs.packLine': '<strong>{price}</strong> = {credits} solicitudes',
   'docs.pricesNoteHtml': 'Las solicitudes que devuelven error (400 o superior) no se cobran. El consumo aparece en el <a href="/desenvolvedor">panel de desarrollador</a>, con historial por día, por clave y por endpoint.',
+  'docs.noFreeTierHtml': 'La API <strong>no tiene nivel gratuito</strong>: toda cuenta empieza con 0 créditos y las llamadas solo funcionan después de comprar un paquete. Leer, copiar y descargar letras en el sitio sigue siendo gratis y no usa créditos.',
   'docs.limitsHtml': 'Cada clave acepta hasta <strong>{limit} solicitudes por minuto</strong>. Las respuestas incluyen:',
   'docs.hdrLimit': 'el límite de la clave.',
   'docs.hdrRemaining': 'cuántas solicitudes quedan en la ventana.',

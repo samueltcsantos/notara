@@ -264,6 +264,7 @@ export const tl: Dict = {
   'docs.pricesHtml': 'Ang bawat matagumpay na request ay nagkakahalaga ng <strong>{cost} credit</strong>. Ang mga package ay:',
   'docs.packLine': '<strong>{price}</strong> = {credits} na request',
   'docs.pricesNoteHtml': 'Ang mga request na nagbabalik ng error (400 o mas mataas) ay hindi sisingilin. Makikita ang paggamit sa <a href="/desenvolvedor">developer dashboard</a>, na may kasaysayan kada araw, kada key, at kada endpoint.',
+  'docs.noFreeTierHtml': 'Ang API ay <strong>walang libreng antas</strong>: nagsisimula ang bawat account sa 0 credit at gagana lang ang mga tawag pagkatapos bumili ng pakete. Libre pa rin ang pagbasa, pagkopya at pag-download ng liriko sa website at hindi ito gumagamit ng credit.',
   'docs.limitsHtml': 'Ang bawat key ay tumatanggap ng hanggang <strong>{limit} request kada minuto</strong>. Ang mga sagot ay may:',
   'docs.hdrLimit': 'ang limit ng key.',
   'docs.hdrRemaining': 'ilang request ang natitira sa window.',

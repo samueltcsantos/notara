@@ -263,6 +263,7 @@ export const pt = {
   'docs.pricesHtml': 'Cada requisição bem-sucedida custa <strong>{cost} crédito</strong>. Os pacotes são:',
   'docs.packLine': '<strong>{price}</strong> = {credits} requisições',
   'docs.pricesNoteHtml': 'Requisições que retornam erro (400 ou superior) não são cobradas. O consumo aparece no <a href="/desenvolvedor">painel de desenvolvedor</a>, com histórico por dia, por chave e por endpoint.',
+  'docs.noFreeTierHtml': 'A API <strong>não tem nível gratuito</strong>: toda conta começa com 0 crédito e as chamadas só funcionam depois da compra de um pacote. Ler, copiar e baixar letras no site continua grátis e não usa créditos.',
   'docs.limitsHtml': 'Cada chave aceita até <strong>{limit} requisições por minuto</strong>. As respostas trazem:',
   'docs.hdrLimit': 'o limite da chave.',
   'docs.hdrRemaining': 'quantas requisições restam na janela.',
