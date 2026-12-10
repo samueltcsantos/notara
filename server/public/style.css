@@ -1,35 +1,36 @@
 /* Notara — design system (regras OTUNAC: mobile primeiro, alvos ≥44px, inputs 16px, sem rolagem horizontal).
    Tokens num lugar só. Tema escuro é o padrão; claro via prefers-color-scheme ou data-theme. */
 :root {
-  --bg: #121212; --surface: #181818; --surface-2: #242424; --border: #303030;
-  --text: #ffffff; --text-2: #b3b3b3; --action: #1ed760; --action-hover: #1db954; --action-text: #1ed760; --focus: #8be9a8;
-  --on-action: #04140a; --danger: #ff6b6b; --warn: #f5b942;
+  --bg: #1e1218; --surface: #2a1a22; --surface-2: #352029; --border: #4d303d;
+  --text: #f5ede6; --text-2: #c9b6be; --action: #e07856; --action-hover: #ea9275; --action-text: #e8876a; --focus: #e07856;
+  --on-action: #1e1218; --danger: #ff8a80; --warn: #efb34b; --chip-bg: rgba(224, 120, 86, .16);
   --radius: 14px; --radius-sm: 10px; --gutter: 16px;
   --shadow-2: 0 12px 32px -14px rgba(0, 0, 0, .6);
-  --hero-bg: radial-gradient(480px 240px at 95% -10%, rgba(30, 215, 96, .28), transparent 60%),
-             radial-gradient(420px 260px at -5% 110%, rgba(110, 90, 245, .25), transparent 60%),
-             linear-gradient(150deg, #0b1a12 0%, #10261a 55%, #133322 100%);
+  --hero-bg: linear-gradient(150deg, #471524 0%, #5e1f38 100%);
   --topbar-h: 64px; --bottom-nav-h: 0px;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg: #f5f7fa; --surface: #ffffff; --surface-2: #eef2f5; --border: #dce2e8;
-    --text: #17212b; --text-2: #596675; --action: #0b8f68; --action-hover: #087f5b; --action-text: #087f5b; --focus: #0b8f68;
-    --on-action: #ffffff; --danger: #c9302c; --warn: #9a6700; --shadow-2: 0 12px 32px -14px rgba(15, 23, 42, .22);
+    --bg: #faf5ef; --surface: #ffffff; --surface-2: #f5ede6; --border: #e8ddd6;
+    --text: #241a1e; --text-2: #5b4a52; --action: #9a3412; --action-hover: #7a2e4a; --action-text: #9a3412; --focus: #7a2e4a;
+    --on-action: #ffffff; --danger: #b91c1c; --warn: #a34a08; --chip-bg: rgba(154, 52, 18, .09);
+    --shadow-2: 0 12px 32px -14px rgba(71, 21, 36, .22);
     color-scheme: light;
   }
 }
 :root[data-theme="light"] {
-  --bg: #f5f7fa; --surface: #ffffff; --surface-2: #eef2f5; --border: #dce2e8;
-  --text: #17212b; --text-2: #596675; --action: #0b8f68; --action-hover: #087f5b; --action-text: #087f5b; --focus: #0b8f68;
-  --on-action: #ffffff; --danger: #c9302c; --warn: #9a6700; --shadow-2: 0 12px 32px -14px rgba(15, 23, 42, .22);
+  --bg: #faf5ef; --surface: #ffffff; --surface-2: #f5ede6; --border: #e8ddd6;
+  --text: #241a1e; --text-2: #5b4a52; --action: #9a3412; --action-hover: #7a2e4a; --action-text: #9a3412; --focus: #7a2e4a;
+  --on-action: #ffffff; --danger: #b91c1c; --warn: #a34a08; --chip-bg: rgba(154, 52, 18, .09);
+  --shadow-2: 0 12px 32px -14px rgba(71, 21, 36, .22);
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #121212; --surface: #181818; --surface-2: #242424; --border: #303030;
-  --text: #ffffff; --text-2: #b3b3b3; --action: #1ed760; --action-hover: #1db954; --action-text: #1ed760; --focus: #8be9a8;
-  --on-action: #04140a; --danger: #ff6b6b; --warn: #f5b942; --shadow-2: 0 12px 32px -14px rgba(0, 0, 0, .6);
+  --bg: #1e1218; --surface: #2a1a22; --surface-2: #352029; --border: #4d303d;
+  --text: #f5ede6; --text-2: #c9b6be; --action: #e07856; --action-hover: #ea9275; --action-text: #e8876a; --focus: #e07856;
+  --on-action: #1e1218; --danger: #ff8a80; --warn: #efb34b; --chip-bg: rgba(224, 120, 86, .16);
+  --shadow-2: 0 12px 32px -14px rgba(0, 0, 0, .6);
   color-scheme: dark;
 }
 
@@ -60,7 +61,10 @@ small { color: var(--text-2); }
 .topbar {
   position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 12px;
   min-height: var(--topbar-h); padding: 8px var(--gutter);
-  background: var(--surface); border-bottom: 1px solid var(--border);
+  /* Cabeçalho vinho (marca) nos dois temas: os tokens são redefinidos só aqui dentro. */
+  --surface: #5e1f38; --surface-2: #5e1f38; --border: #7a2e4a; --text: #f5ede6; --text-2: #dcc8cf;
+  --action: #e07856; --action-text: #e8876a; --on-action: #1e1218; --focus: #f2b49f;
+  background: #471524; color: var(--text); border-bottom: 1px solid var(--border);
 }
 .logo { font-weight: 800; font-size: 1.3rem; letter-spacing: -.03em; color: var(--action-text); display: inline-flex; align-items: center; min-height: 44px; }
 .top-nav { display: flex; gap: 4px; }
@@ -76,6 +80,7 @@ small { color: var(--text-2); }
   width: 100%; min-height: 44px; border-radius: 999px; border: 1px solid var(--border);
   background: var(--surface-2); color: var(--text); padding: 0 16px; font: inherit; font-size: 16px;
 }
+.topbar .search input::placeholder { color: var(--text-2); opacity: 1; }
 .top-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
 .icon-btn, .pill {
   min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center;
@@ -114,7 +119,7 @@ small { color: var(--text-2); }
   background: var(--hero-bg); color: #fff; border-radius: var(--radius); padding: 24px 20px; margin: 4px 0 24px;
 }
 .hero-card h1 { color: #fff; max-width: 22ch; }
-.hero-card .eyebrow { color: #a7f3c9; }
+.hero-card .eyebrow { color: #f2b49f; }
 .hero-sub { color: rgba(255, 255, 255, .8); margin: 6px 0 16px; max-width: 60ch; }
 .hero-search { display: flex; gap: 8px; max-width: 560px; }
 .hero-search input { flex: 1; min-width: 0; }
@@ -208,7 +213,7 @@ small { color: var(--text-2); }
 .num { color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; }
 .ttl { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dur { color: var(--text-2); font-variant-numeric: tabular-nums; font-size: .9rem; }
-.chip { font-size: .72rem; padding: 2px 8px; border-radius: 999px; background: rgba(30, 215, 96, .14); color: var(--action-text); font-weight: 700; white-space: nowrap; }
+.chip { font-size: .72rem; padding: 2px 8px; border-radius: 999px; background: var(--chip-bg); color: var(--action-text); font-weight: 700; white-space: nowrap; }
 .chip-off { background: var(--surface-2); color: var(--text-2); }
 .track-link { margin: 4px 0 0 36px; }
 .track-link a { color: var(--action-text); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; }
@@ -227,6 +232,8 @@ small { color: var(--text-2); }
   background: var(--surface-2); border-radius: var(--radius); padding: 16px; margin: 0; max-height: 70vh; overflow: auto;
   font-size: clamp(1rem, 2.6vw, 1.125rem);
 }
+/* LRC: fundo escuro e texto claro nos dois temas. */
+.lyrics[data-pane="lrc"] { background: #1e1218; color: #f5ede6; --text-2: #c9b6be; border: 1px solid #4d303d; }
 /* Página da música: a letra corre com a página (sem caixa de altura fixa com rolagem interna).
    Nas listas de faixas (artista/álbum) a caixa compacta continua. */
 .song-lyrics .lyrics { max-height: none; overflow: visible; }
@@ -418,7 +425,7 @@ a.pg:hover { border-color: var(--action); color: var(--action-text); }
 .endpoint h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .method { background: var(--action); color: var(--on-action); border-radius: 6px; padding: 2px 8px; font-size: 0.8rem; font-weight: 700; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; overflow-wrap: anywhere; }
-pre.code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; overflow-x: auto; font-size: 0.85rem; line-height: 1.5; }
+pre.code { background: #1e1218; color: #f5ede6; border: 1px solid #4d303d; border-radius: 10px; padding: 12px; overflow-x: auto; font-size: 0.85rem; line-height: 1.5; }
 table code { white-space: nowrap; }
 .subnav { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 20px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
 .subnav a { min-height: 40px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 0.95rem; }

@@ -61,7 +61,7 @@ export function page(title: string, body: string, opts: { q?: string; descriptio
   return `<!doctype html><html lang="${htmlLang()}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)} · Notara</title>${desc}
-<meta name="theme-color" content="#121212">
+<meta name="theme-color" content="#471524">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=${CSS_V}">
 <script src="/theme-init.js"></script>
