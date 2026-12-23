@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Só páginas institucionais e a lista de artistas. Artistas, álbuns e letras ficam fora até haver confirmação
+     de licença (CLAUDE.md, D4). lastmod = última mudança real do texto; a home e a lista mudam com o catálogo. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://notara.otunac.com/</loc></url>
+  <url><loc>https://notara.otunac.com/artistas</loc></url>
+  <url><loc>https://notara.otunac.com/docs</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://notara.otunac.com/privacidade</loc><lastmod>2026-12-03</lastmod></url>
+</urlset>
