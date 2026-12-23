@@ -15,7 +15,7 @@
     "spaces:roundtrip": "node --import tsx scripts/ingest/spaces-roundtrip.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/unit*.test.ts",
-    "test:integration": "node --import tsx --test tests/billing.test.ts tests/cleanup.test.ts tests/album-links.test.ts"
+    "test:integration": "node --import tsx --test tests/billing.test.ts tests/cleanup.test.ts tests/album-links.test.ts tests/search.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1183.0",

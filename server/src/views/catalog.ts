@@ -1,74 +1,108 @@
-import { artistAvatar, count, esc, fmtDur, page } from './layout.ts';
-import { t, type Key } from '../i18n/index.ts';
+import { count, esc, fmtDur, page } from './layout.ts';
+import { selo, seloMini } from './selo.ts';
+import { t, htmlLang, type Key } from '../i18n/index.ts';
 import { CONTACT_EMAIL } from '../config/billing.ts';
 import type { LyricsContent } from '../services/lyrics.ts';
 import { lrcDisplayOf, plainTextOf } from '../services/lyrics.ts';
-import type { AlbumPage, AlbumRow, ArtistListItem, ArtistPage } from '../services/artists.ts';
+import type { AlbumPage, AlbumRow, ArtistListItem, ArtistPage, LetterCount } from '../services/artists.ts';
 import { ALBUMS_PER_PAGE, ARTISTS_PER_PAGE } from '../services/artists.ts';
+import type { SearchResult } from '../services/search.ts';
 import { groupSharedAlbums } from '../services/search-group.ts';
 
 const ALBUM_TYPES = ['album', 'ep', 'single', 'compilation', 'live', 'soundtrack'];
 export const albumType = (type: string): string | null => (ALBUM_TYPES.includes(type) ? t(`album.type.${type}` as Key) : null);
 
-/** Painel de letra: abas Texto / LRC, copiar e baixar. Carregado sob demanda pelo app.js quando não vier preenchido. */
-export function lyricsPanel(songId: string, content: LyricsContent | null): string {
-  const plain = content ? plainTextOf(content) : null;
-  const lrc = content ? lrcDisplayOf(content) : null;
-  const loaded = content ? ' data-loaded="1"' : '';
-  // Sem conteúdo = painel sob demanda (lista de faixas): o JS busca a letra ao abrir. Até lá diz "Carregando",
-  // não "não disponível" (quem lê o HTML sem JS, como o Google, via todas as letras como inexistentes).
-  const empty = (key: Key) => `<span class="muted">${esc(t(content ? key : 'lyrics.loading'))}</span>`;
-  return `<div class="panel" data-song-id="${esc(songId)}"${loaded}>
-  <div class="tabs" role="tablist" aria-label="${esc(t('lyrics.format'))}">
-    <button type="button" role="tab" id="t-${esc(songId)}-texto" aria-controls="p-${esc(songId)}-texto" aria-selected="true" data-tab="texto">${esc(t('lyrics.tabText'))}</button>
-    <button type="button" role="tab" id="t-${esc(songId)}-lrc" aria-controls="p-${esc(songId)}-lrc" aria-selected="false" data-tab="lrc" tabindex="-1">${esc(t('lyrics.tabLrc'))}</button>
+const icon = (paths: string) =>
+  `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+const ICON_COPY = icon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/>');
+const ICON_DOWN = icon('<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/>');
+const ICON_CHEVRON = icon('<path d="M6 9l6 6 6-6"/>');
+
+/** Letra com uma barra compacta: formato (só quando há tempos), tamanho do texto, copiar e baixar. */
+export function lyricsPanel(songId: string, content: LyricsContent): string {
+  const plain = plainTextOf(content);
+  const lrc = lrcDisplayOf(content);
+  const id = esc(songId);
+  const tabs = lrc ? `<div class="tabs" role="tablist" aria-label="${esc(t('lyrics.format'))}">
+      <button type="button" role="tab" id="t-${id}-texto" aria-controls="p-${id}-texto" aria-selected="true" data-tab="texto">${esc(t('lyrics.tabText'))}</button>
+      <button type="button" role="tab" id="t-${id}-lrc" aria-controls="p-${id}-lrc" aria-selected="false" data-tab="lrc" tabindex="-1">${esc(t('lyrics.tabLrc'))}</button>
+    </div>` : '';
+  // O tempo fica no texto (copiar leva o LRC inteiro); o span só o deixa mais discreto na leitura.
+  const timed = lrc ? esc(lrc).replace(/^((?:\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\])+)/gm, '<span class="ts">$1</span>') : '';
+  const pane = lrc ? ` role="tabpanel" id="p-${id}-texto" aria-labelledby="t-${id}-texto"` : '';
+  return `<div class="panel" data-song-id="${id}">
+  <div class="lyrics-bar">
+    ${tabs}
+    <div class="lyrics-tools">
+      <button type="button" class="tool" data-action="smaller" aria-label="${esc(t('lyrics.smaller'))}"><span class="tool-a" aria-hidden="true">A−</span></button>
+      <button type="button" class="tool" data-action="larger" aria-label="${esc(t('lyrics.larger'))}"><span class="tool-a is-big" aria-hidden="true">A+</span></button>
+      <button type="button" class="tool" data-action="copy" aria-label="${esc(t('lyrics.copy'))}">${ICON_COPY}<span class="tool-label" data-label>${esc(t('lyrics.copy'))}</span></button>
+      <details class="menu" data-menu>
+        <summary class="tool" aria-label="${esc(t('lyrics.download'))}">${ICON_DOWN}<span class="tool-label">${esc(t('lyrics.download'))}</span></summary>
+        <ul class="menu-list">
+          <li><a href="/download/letra/${id}.txt" download>${esc(t('lyrics.downloadTxt'))}</a></li>
+          ${lrc ? `<li><a href="/download/letra/${id}.lrc" download>${esc(t('lyrics.downloadLrc'))}</a></li>` : ''}
+        </ul>
+      </details>
+    </div>
   </div>
-  <div class="actions">
-    <button type="button" class="btn" data-action="copy">${esc(t('lyrics.copy'))}</button>
-    <a class="btn btn-ghost" href="/download/letra/${esc(songId)}.txt" download>${esc(t('lyrics.downloadTxt'))}</a>
-    <a class="btn btn-ghost" href="/download/letra/${esc(songId)}.lrc" download>${esc(t('lyrics.downloadLrc'))}</a>
-  </div>
-  <pre class="lyrics" role="tabpanel" id="p-${esc(songId)}-texto" aria-labelledby="t-${esc(songId)}-texto" data-pane="texto">${plain ? esc(plain) : empty('lyrics.unavailable')}</pre>
-  <pre class="lyrics" role="tabpanel" id="p-${esc(songId)}-lrc" aria-labelledby="t-${esc(songId)}-lrc" data-pane="lrc" hidden>${lrc ? esc(lrc) : empty('lyrics.noSynced')}</pre>
   <p class="status" aria-live="polite" data-status></p>
+  <div class="lyrics" data-pane="texto"${pane}>${plain ? esc(plain) : `<span class="muted">${esc(t('lyrics.unavailable'))}</span>`}</div>
+  ${lrc ? `<div class="lyrics" role="tabpanel" id="p-${id}-lrc" aria-labelledby="t-${id}-lrc" data-pane="lrc" hidden>${timed}</div>` : ''}
 </div>`;
 }
 
-function artistCards(list: ArtistListItem[]): string {
+function seloCards(list: ArtistListItem[]): string {
   return list.map((a) => `
-    <li><a class="card is-link" href="/artista/${esc(a.slug)}" title="${esc(a.name)}">
-      ${artistAvatar(a, 'card-art', 160)}
-      <span class="card-name">${esc(a.name)}</span>
-      <span class="card-sub">${count('count.songs', a.songs)}${a.country_code ? ` · ${esc(a.country_code)}` : ''}</span>
-    </a></li>`).join('');
+    <li><a class="selo-link" href="/artista/${esc(a.slug)}">${selo(a, count('count.songs', a.songs))}</a></li>`).join('');
 }
 
+/** Índice de A a Z: a altura da barra é a quantidade de artistas da inicial. */
+function azIndex(letters: LetterCount[], href: (l: string) => string, current: string | null = null): string {
+  const by = new Map(letters.map((x) => [x.l, x.n]));
+  const max = Math.max(1, ...by.values());
+  return `<ol class="az">${LETTERS.map((l) => {
+    const n = by.get(l) ?? 0;
+    if (!n) return `<li class="az-off" aria-hidden="true"><span>${l}</span></li>`;
+    const h = Math.max(3, Math.round((n / max) * 40));
+    return `<li><a href="${href(l)}"${l === current ? ' aria-current="page"' : ''} aria-label="${l}, ${count('count.artists', n)}"><svg aria-hidden="true" viewBox="0 0 10 40" preserveAspectRatio="none"><rect x="0" y="${40 - h}" width="10" height="${h}"/></svg><span aria-hidden="true">${l}</span></a></li>`;
+  }).join('')}</ol>`;
+}
+
+function searchForm(id: string, q = '', focus = false): string {
+  return `<form class="big-search" action="/busca" role="search">
+    <label class="sr-only" for="${id}">${esc(t('search.label'))}</label>
+    <input id="${id}" name="q" type="search" value="${esc(q)}" placeholder="${esc(t('home.searchPlaceholder'))}" autocomplete="off" enterkeyhint="search" maxlength="200"${focus ? ' autofocus' : ''}>
+    <button class="btn" type="submit">${esc(t('search.label'))}</button>
+  </form>`;
+}
+
+const HOME_ROW = 6;
+
 export function homePage(artists: ArtistListItem[]): string {
-  const withPhoto = (l: ArtistListItem[]) => [...l].sort((x, y) => Number(y.has_photo) - Number(x.has_photo) || y.songs - x.songs);
-  const br = withPhoto(artists.filter((a) => a.country_code === 'BR')).slice(0, 12);
-  const intl = withPhoto(artists.filter((a) => a.country_code !== 'BR')).slice(0, 12);
+  const pick = (l: ArtistListItem[]) => [...l].sort((x, y) => Number(y.has_photo) - Number(x.has_photo) || y.songs - x.songs).slice(0, HOME_ROW);
+  const br = pick(artists.filter((a) => a.country_code === 'BR'));
+  const intl = pick(artists.filter((a) => a.country_code !== 'BR'));
   const songs = artists.reduce((n, a) => n + a.songs, 0);
+  const letters = new Map<string, number>();
+  for (const a of artists) { const l = firstLetter(a.name); letters.set(l, (letters.get(l) ?? 0) + 1); }
   const row = (title: string, list: ArtistListItem[], href: string) => list.length ? `
 <section class="shelf">
-  <div class="shelf-head"><h2>${title}</h2><a class="link-more" href="${href}">${esc(t('home.seeAll'))}</a></div>
-  <ul class="grid" aria-label="${esc(title)}">${artistCards(list)}</ul>
+  <div class="shelf-head"><h2>${esc(title)}</h2><a class="link-more" href="${href}">${esc(t('home.seeAll'))}</a></div>
+  <ul class="selos">${seloCards(list)}</ul>
 </section>` : '';
-  const body = `
-<section class="hero-card">
-  <p class="eyebrow">Notara</p>
-  <h1>${esc(t('home.h1'))}</h1>
-  <p class="hero-sub">${esc(t('home.sub'))}</p>
-  <form class="hero-search" action="/busca" role="search">
-    <label class="sr-only" for="hq">${esc(t('search.label'))}</label>
-    <input id="hq" name="q" type="search" placeholder="${esc(t('home.searchPlaceholder'))}" autocomplete="off" enterkeyhint="search">
-    <button class="btn" type="submit">${esc(t('search.label'))}</button>
-  </form>
-  <p class="hero-chips"><span class="hero-chip">${count('count.artists', artists.length)}</span><span class="hero-chip">${count('count.songs', songs)}</span></p>
-</section>
+  const band = `<h1>${esc(t('home.h1'))}</h1>
+  ${searchForm('hq')}
+  <p class="band-note">${esc(t('home.sub'))}${artists.length ? ` ${esc(t('home.stats', { songs: count('count.songs', songs), artists: count('count.artists', artists.length) }))}` : ''}</p>`;
+  const body = artists.length ? `
 ${row(t('home.br'), br, '/artistas?pais=BR')}
-${row(t('home.intl'), intl, '/artistas?pais=INT')}
-${artists.length ? '' : `<section class="empty-state"><h2>${esc(t('home.emptyTitle'))}</h2><p>${esc(t('home.emptyText'))}</p></section>`}`;
-  return page(t('home.title'), body, { active: 'inicio', description: t('home.description') });
+<nav class="shelf" aria-labelledby="az-t">
+  <div class="shelf-head"><h2 id="az-t">${esc(t('home.az'))}</h2><a class="link-more" href="/artistas">${esc(t('home.seeAll'))}</a></div>
+  ${azIndex([...letters].map(([l, n]) => ({ l, n })), (l) => `/artistas?letra=${encodeURIComponent(l)}`)}
+</nav>
+${row(t('home.intl'), intl, '/artistas?pais=INT')}`
+    : `<section class="empty-state"><h2>${esc(t('home.emptyTitle'))}</h2><p>${esc(t('home.emptyText'))}</p></section>`;
+  return page(t('home.title'), body, { active: 'inicio', description: t('home.description'), band, noSearch: true });
 }
 
 const LETTERS = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
@@ -103,7 +137,6 @@ export function pagination(page: number, pages: number, href: (p: number) => str
 }
 
 export function artistsPage(data: ArtistPage, opts: { letra: string | null; pais: 'BR' | 'INT' | null }): string {
-  const present = new Set(data.letters);
   const qs = (o: { letra?: string | null; pais?: string | null; pagina?: number }) => {
     const p = new URLSearchParams();
     const letra = o.letra === undefined ? opts.letra : o.letra;
@@ -116,20 +149,24 @@ export function artistsPage(data: ArtistPage, opts: { letra: string | null; pais
   };
   const seg = (label: string, val: 'BR' | 'INT' | null) =>
     `<a class="seg${opts.pais === val ? ' is-on' : ''}" href="${qs({ pais: val, letra: null })}"${opts.pais === val ? ' aria-current="page"' : ''}>${label}</a>`;
-  const letters = LETTERS.map((l) => present.has(l)
-    ? `<a class="letter${opts.letra === l ? ' is-on' : ''}" href="${qs({ letra: opts.letra === l ? null : l })}"${opts.letra === l ? ' aria-current="page"' : ''}>${l}</a>`
-    : `<span class="letter is-off" aria-hidden="true">${l}</span>`).join('');
   const from = (data.page - 1) * ARTISTS_PER_PAGE + 1;
   const to = from + data.items.length - 1;
+  // Agrupa pela inicial (a consulta já vem nessa ordem).
+  const groups: { l: string; items: ArtistListItem[] }[] = [];
+  for (const a of data.items) {
+    const l = firstLetter(a.name);
+    if (groups.at(-1)?.l !== l) groups.push({ l, items: [] });
+    groups.at(-1)!.items.push(a);
+  }
   const body = `
 <header class="page-head">
-  <p class="eyebrow">${esc(t('artists.eyebrow'))}</p>
   <h1>${esc(t('artists.title'))}</h1>
-  <p class="page-sub">${count('count.artists', data.total)}${opts.letra ? esc(t('artists.withLetter', { l: opts.letra })) : ''}${data.total ? esc(t('artists.showing', { from, to })) : ''}.</p>
+  <p class="page-sub">${count('count.artists', data.total)}${opts.letra ? esc(t('artists.withLetter', { l: opts.letra })) : ''}${data.pages > 1 ? esc(t('artists.showing', { from, to })) : ''}</p>
 </header>
 <nav class="segmented" aria-label="${esc(t('artists.origin'))}">${seg(esc(t('artists.all')), null)}${seg(esc(t('artists.brazilian')), 'BR')}${seg(esc(t('artists.international')), 'INT')}</nav>
-<nav class="letters" aria-label="${esc(t('artists.byLetter'))}">${letters}</nav>
-${data.items.length ? `<ul class="grid" aria-label="${esc(t('artists.title'))}">${artistCards(data.items)}</ul>
+<nav aria-label="${esc(t('artists.byLetter'))}">${azIndex(data.letters, (l) => qs({ letra: opts.letra === l ? null : l }), opts.letra)}</nav>
+${data.items.length ? `${groups.map((g) => `<section class="name-group"><h2>${g.l}</h2><ul class="names">${g.items.map((a) =>
+    `<li><a href="/artista/${esc(a.slug)}">${seloMini(a.slug)}<span class="name">${esc(a.name)}</span><span class="qty" aria-label="${count('count.songs', a.songs)}">${a.songs.toLocaleString(htmlLang())}</span></a></li>`).join('')}</ul></section>`).join('')}
 ${pagination(data.page, data.pages, (p) => qs({ pagina: p }))}`
     : `<section class="empty-state"><p>${esc(t('artists.emptyFilter'))}</p><p><a class="btn" href="/artistas">${esc(t('home.seeAll'))}</a></p></section>`}`;
   return page(data.page > 1 ? t('artists.pageTitle', { n: data.page }) : t('artists.title'), body, { active: 'artistas' });
@@ -140,7 +177,7 @@ export interface ArtistView {
 }
 export type Album = Pick<AlbumRow, 'id' | 'title' | 'slug' | 'type' | 'tracks'> & Partial<Pick<AlbumRow, 'cover_key' | 'cover_sha256' | 'track_count'>>;
 
-/** Capa do álbum (proxy /media/albuns/:id/capa) ou um quadrado com a inicial. */
+/** Capa do álbum (proxy /media/albuns/:id/capa) ou um quadrado com a inicial. Sem capa, o catálogo usa o selo; a inicial é do admin. */
 export function albumCover(al: { id: string; title: string; cover_key?: string | null; cover_sha256?: string | null }, cls: string, size: number, eager = false): string {
   if (al.cover_key) {
     const v = al.cover_sha256 ? `?v=${esc(al.cover_sha256.slice(0, 10))}` : '';
@@ -151,20 +188,13 @@ export function albumCover(al: { id: string; title: string; cover_key?: string |
 }
 
 function trackList(artistSlug: string, al: Album): string {
-  return `<ol class="tracks">
-    ${al.tracks.map((tr) => `
-    <li>
-      <details class="track" data-song-id="${esc(tr.song_id)}">
-        <summary>
-          <span class="num">${tr.track_number}</span>
-          <span class="ttl" title="${esc(tr.title)}">${esc(tr.title)}</span>
-          <span class="dur">${esc(fmtDur(tr.duration_seconds))}</span>
-          ${tr.has_lyrics ? `<span class="chip">${esc(t('track.lyrics'))}</span>` : `<span class="chip chip-off">${esc(t('track.noLyrics'))}</span>`}
-        </summary>
-        <p class="track-link"><a href="/musica/${esc(artistSlug)}/${esc(tr.slug)}">${esc(t('track.open'))}</a></p>
-        ${lyricsPanel(tr.song_id, null)}
-      </details>
-    </li>`).join('')}
+  return `<ol class="tracks">${al.tracks.map((tr) => `
+    <li><a href="/musica/${esc(artistSlug)}/${esc(tr.slug)}">
+      <span class="num">${tr.track_number}</span>
+      <span class="ttl">${esc(tr.title)}</span>
+      ${tr.has_lyrics ? '' : `<span class="no-lyrics">${esc(t('track.noLyrics'))}</span>`}
+      <span class="dur">${esc(fmtDur(tr.duration_seconds))}</span>
+    </a></li>`).join('')}
   </ol>`;
 }
 
@@ -172,49 +202,40 @@ const albumHref = (artistSlug: string, al: { slug: string }) => `/album/${esc(ar
 const albumEditLink = (artistSlug: string, al: { slug: string }, cls = 'btn btn-ghost btn-sm') =>
   `<!--ADMINONLY--><a class="${cls}" href="/admin/album/${esc(artistSlug)}/${esc(al.slug)}/editar">${esc(t('album.edit'))}</a><!--/ADMINONLY-->`;
 
-function albumBlock(artistSlug: string, al: Album): string {
+/** Álbum recolhido: abre no toque e mostra as faixas; a página completa fica em "ver álbum". */
+function albumBlock(artistSlug: string, al: Album, open: boolean): string {
   const total = al.track_count ?? al.tracks.length;
-  const more = total > al.tracks.length
-    ? `<p class="album-more"><a class="link-more" href="${albumHref(artistSlug, al)}">${esc(t('album.seeAll', { n: total }))}</a></p>` : '';
   return `
-    <article class="album" aria-labelledby="al-${esc(al.id)}">
-      <header class="album-head">
-        <a class="album-cover-link" href="${albumHref(artistSlug, al)}" tabindex="-1" aria-hidden="true">${albumCover(al, 'cover-sm', 64)}</a>
-        <div class="album-head-text">
-          <h2 id="al-${esc(al.id)}"><a href="${albumHref(artistSlug, al)}">${esc(al.title)}</a></h2>
-          <p class="album-meta">${albumType(al.type) ? `<span class="tag">${esc(albumType(al.type))}</span>` : ''}<span class="muted">${count('count.songs', total)}</span>${albumEditLink(artistSlug, al)}</p>
-        </div>
-      </header>
+    <details class="album"${open ? ' open' : ''}>
+      <summary>
+        ${al.cover_key ? albumCover(al, 'cover-sm', 56) : seloMini(artistSlug, 'is-mid')}
+        <span class="album-text"><span class="album-title">${esc(al.title)}</span>
+        <span class="album-meta">${albumType(al.type) ? `${esc(albumType(al.type))} · ` : ''}${count('count.songs', total)}</span></span>
+        <span class="chev">${ICON_CHEVRON}</span>
+      </summary>
       ${trackList(artistSlug, al)}
-      ${more}
-    </article>`;
-}
-
-function artistHero(a: ArtistView, meta: string): string {
-  // Foto do topo: carrega já (não lazy), é o primeiro elemento visível.
-  const avatar = artistAvatar({ name: a.name, slug: a.slug, has_photo: !!a.image_key, photo_v: a.image_sha256?.slice(0, 10) ?? null }, 'photo', 240)
-    .replace('loading="lazy"', 'loading="eager" fetchpriority="high"');
-  return `
-<section class="hero">
-  ${avatar}
-  <div class="hero-info">
-    <p class="eyebrow">${esc(t('artist.eyebrow'))}${a.country_code ? ` · ${esc(a.country_code)}` : ''}</p>
-    <h1>${esc(a.name)}</h1>
-    ${a.bio ? `<p class="bio">${esc(a.bio)}</p>` : `<p class="bio muted">${esc(t('artist.bioSoon'))}</p>`}
-    <p class="meta">${meta}</p>
-    <!--ADMINONLY--><p class="hero-actions"><a class="btn btn-ghost" href="/admin/artistas/${esc(a.slug)}/editar">${esc(t('artist.edit'))}</a></p><!--/ADMINONLY-->
-  </div>
-</section>`;
+      <p class="album-more"><a class="link-more" href="${albumHref(artistSlug, al)}">${esc(total > al.tracks.length ? t('album.seeAll', { n: total }) : t('album.open'))}</a>${albumEditLink(artistSlug, al)}</p>
+    </details>`;
 }
 
 export function artistPage(a: ArtistView, d: AlbumPage): string {
   const href = (p: number) => `/artista/${esc(a.slug)}${p > 1 ? `?pagina=${p}` : ''}#discografia`;
   const from = (d.page - 1) * ALBUMS_PER_PAGE + 1;
   const to = from + d.albums.length - 1;
-  const body = `${artistHero(a, `${count('count.albums', d.totalAlbums)} · ${count('count.songs', d.totalSongs)}`)}
-<section class="discography" id="discografia" aria-label="${esc(t('artist.discography'))}">
-  ${d.pages > 1 ? `<h2 class="section-title">${esc(t('artist.discography'))} <small class="muted">${esc(t('artist.albumsShowing', { from, to, total: d.totalAlbums }))}</small></h2>` : ''}
-  ${d.albums.map((al) => albumBlock(a.slug, al)).join('') || `<section class="empty-state"><p>${esc(t('artist.noSongs'))}</p></section>`}
+  const songs = count('count.songs', d.totalSongs);
+  const body = `
+<header class="work-head">
+  <div class="work-art" aria-hidden="true">${selo({ name: a.name, slug: a.slug, has_photo: !!a.image_key, photo_v: a.image_sha256?.slice(0, 10) ?? null }, songs, true)}</div>
+  <div class="work-info">
+    <h1>${esc(a.name)}</h1>
+    <p class="page-sub">${count('count.albums', d.totalAlbums)} · ${songs}</p>
+    ${a.bio ? `<p class="bio">${esc(a.bio)}</p>` : ''}
+    <!--ADMINONLY--><p class="work-actions"><a class="btn btn-ghost" href="/admin/artistas/${esc(a.slug)}/editar">${esc(t('artist.edit'))}</a></p><!--/ADMINONLY-->
+  </div>
+</header>
+<section class="discography" id="discografia">
+  <h2>${esc(t('artist.discography'))}${d.pages > 1 ? ` <small>${esc(t('artist.albumsShowing', { from, to, total: d.totalAlbums }))}</small>` : ''}</h2>
+  ${d.albums.map((al, i) => albumBlock(a.slug, al, i === 0)).join('') || `<section class="empty-state"><p>${esc(t('artist.noSongs'))}</p></section>`}
   ${pagination(d.page, d.pages, href)}
 </section>`;
   const title = d.page > 1 ? t('artist.pageTitle', { name: a.name, n: d.page }) : a.name;
@@ -223,20 +244,23 @@ export function artistPage(a: ArtistView, d: AlbumPage): string {
 
 export function albumPage(a: ArtistView, al: Album): string {
   const total = al.tracks.reduce((n, t) => n + (t.duration_seconds ?? 0), 0);
+  const songs = count('count.songs', al.tracks.length).replace(' ', '\u00a0');
+  const kind = albumType(al.type);
   const body = `
-<nav class="crumbs" aria-label="${esc(t('crumbs'))}"><a href="/artista/${esc(a.slug)}">${esc(a.name)}</a></nav>
-<header class="album-hero">
-  ${albumCover(al, 'cover-lg', 220, true)}
-  <div class="album-hero-info">
-    <p class="eyebrow">${esc(albumType(al.type) ?? t('album.type.album'))}</p>
+<header class="work-head">
+  <div class="work-art" aria-hidden="true">${al.cover_key ? albumCover(al, 'cover-lg', 220, true) : selo({ name: al.title, slug: a.slug }, songs)}</div>
+  <div class="work-info">
     <h1>${esc(al.title)}</h1>
-    <p class="page-sub"><a href="/artista/${esc(a.slug)}">${esc(a.name)}</a> · ${count('count.songs', al.tracks.length)}${total ? ` · ${esc(t('count.minutes', { n: Math.round(total / 60) }))}` : ''}</p>
-    <p class="hero-actions">${albumEditLink(a.slug, al, 'btn btn-ghost')}</p>
+    <p class="page-sub"><a href="/artista/${esc(a.slug)}">${esc(a.name)}</a> · ${kind ? `${esc(kind)} · ` : ''}${songs}${total ? ` · ${esc(t('count.minutes', { n: Math.round(total / 60) }))}` : ''}</p>
+    <!--ADMINONLY--><p class="work-actions">${albumEditLink(a.slug, al, 'btn btn-ghost').replace(/<!--\/?ADMINONLY-->/g, '')}</p><!--/ADMINONLY-->
   </div>
 </header>
-<article class="album">${trackList(a.slug, al)}</article>`;
+<div class="album-tracks">${trackList(a.slug, al)}</div>`;
   return page(`${al.title} — ${a.name}`, body, { active: 'artistas', description: t('album.description', { album: al.title, artist: a.name }) });
 }
+
+/** Faixas do álbum mostradas ao lado da letra. */
+const ALBUM_NEXT = 10;
 
 /** Fonte da letra e canal para erro/remoção, logo abaixo da letra (F3.5). Sem fonte registrada, só o canal. */
 export function sourceLine(songTitle: string, artistName: string, source: string | null): string {
@@ -253,55 +277,74 @@ export function songPage(
   artistSongs: { title: string; slug: string }[] = [],
   lyricsSource: string | null = null,
 ): string {
-  const others = album?.tracks?.filter((o) => o.slug !== song.slug) ?? [];
-  const body = `
-<nav class="crumbs" aria-label="${esc(t('crumbs'))}"><a href="/artista/${esc(artistSlug)}">${esc(artistName)}</a>${album ? ` <span aria-hidden="true">›</span> <a href="/album/${esc(artistSlug)}/${esc(album.slug)}">${esc(album.title)}</a>` : ''}</nav>
-<header class="page-head">
-  <p class="eyebrow">${esc(t('song.eyebrow'))}</p>
-  <h1 class="song-title">${esc(song.title)}</h1>
-  <p class="page-sub"><a href="/artista/${esc(artistSlug)}">${esc(artistName)}</a>${song.duration_seconds
-    ? ` · <span class="dur"><span class="sr-only">${esc(t('song.duration'))} </span>${esc(fmtDur(song.duration_seconds))}</span>` : ''}</p>
-</header>
-${content ? `<div class="song-lyrics">${lyricsPanel(song.id, content)}</div>${sourceLine(song.title, artistName, lyricsSource)}` : `<section class="empty-state"><p>${esc(t('lyrics.notPublished'))}</p><p><a class="btn btn-ghost" href="/artista/${esc(artistSlug)}">${esc(t('lyrics.otherSongs'))}</a></p></section>`}
-${others.length ? `<section class="more"><h2>${esc(t('song.moreFrom', { album: album!.title }))}</h2><ul class="list">${others.map((o) =>
-    `<li><span class="num">${o.track_number}</span><a href="/musica/${esc(artistSlug)}/${esc(o.slug)}">${esc(o.title)}</a></li>`).join('')}</ul></section>` : ''}
-${artistSongs.length ? `<section class="more"><h2>${esc(t('song.moreFromArtist', { artist: artistName }))}</h2><ul class="list">${artistSongs.map((o) =>
-    `<li><a href="/musica/${esc(artistSlug)}/${esc(o.slug)}">${esc(o.title)}</a></li>`).join('')}</ul>
+  // Próximas faixas do álbum a partir da atual, dando a volta no fim.
+  const tracks = album?.tracks ?? [];
+  const at = tracks.findIndex((o) => o.slug === song.slug);
+  const others = [...tracks.slice(at + 1), ...tracks.slice(0, Math.max(at, 0))].slice(0, ALBUM_NEXT);
+  const link = (o: { slug: string; title: string }, num = '') =>
+    `<li><a href="/musica/${esc(artistSlug)}/${esc(o.slug)}">${num}<span class="ttl">${esc(o.title)}</span></a></li>`;
+  const albumUrl = album ? `/album/${esc(artistSlug)}/${esc(album.slug)}` : '';
+  const aside = `${others.length ? `<section class="more"><h2>${esc(t('song.moreFrom', { album: album!.title }))}</h2><ul class="tracks">${
+    others.map((o) => link(o, `<span class="num">${o.track_number}</span>`)).join('')}</ul>
+  <p><a class="link-more" href="${albumUrl}">${esc(t('album.seeAll', { n: tracks.length }))}</a></p></section>` : ''}
+${artistSongs.length ? `<section class="more"><h2>${esc(t('song.moreFromArtist', { artist: artistName }))}</h2><ul class="tracks">${artistSongs.map((o) => link(o)).join('')}</ul>
   <p><a class="link-more" href="/artista/${esc(artistSlug)}">${esc(t('song.allFromArtist', { artist: artistName }))}</a></p></section>` : ''}`;
+  const body = `
+<div class="song">
+  <article class="song-main">
+    <header class="song-head">
+      ${seloMini(artistSlug, 'is-big')}
+      <div class="song-head-text">
+        <h1>${esc(song.title)}</h1>
+        <p class="page-sub"><a href="/artista/${esc(artistSlug)}">${esc(artistName)}</a>${album ? ` · <a href="${albumUrl}">${esc(album.title)}</a>` : ''}${song.duration_seconds
+    ? ` · <span class="dur"><span class="sr-only">${esc(t('song.duration'))} </span>${esc(fmtDur(song.duration_seconds))}</span>` : ''}</p>
+      </div>
+    </header>
+    ${content ? `<div class="song-lyrics">${lyricsPanel(song.id, content)}</div>${sourceLine(song.title, artistName, lyricsSource)}` : `<section class="empty-state"><p>${esc(t('lyrics.notPublished'))}</p><p><a class="btn btn-ghost" href="/artista/${esc(artistSlug)}">${esc(t('lyrics.otherSongs'))}</a></p></section>`}
+  </article>
+  ${aside.trim() ? `<aside class="song-side">${aside}</aside>` : ''}
+</div>`;
   return page(`${song.title} — ${artistName}`, body, { active: 'artistas', description: t('song.description', { song: song.title, artist: artistName }) });
 }
 
 // Nomes próprios: não se traduzem. Cada um traz resultado no catálogo atual.
-const SEARCH_EXAMPLES = ['Legião Urbana', 'Tempo Perdido', 'Elis Regina', 'Roberto Carlos', 'Queen', 'Bohemian Rhapsody', 'Acústico MTV'];
+const SEARCH_EXAMPLES = ['Legião Urbana', 'Tempo Perdido', 'legiao urbana tempo perdido', 'Elis Regina', 'Roberto Carlos', 'Queen', 'Bohemian Rhapsody', 'Acústico MTV'];
 
-export function searchPage(q: string, r: { artists: { name: string; slug: string }[]; albums: { title: string; slug: string; artist: string; artist_slug: string }[]; songs: { title: string; slug: string; artist: string; artist_slug: string }[] }): string {
-  const sec = (t: string, li: string[]) => (li.length ? `<section class="result"><h2>${t} <small class="muted">${li.length}</small></h2><ul class="list">${li.join('')}</ul></section>` : '');
+export function searchPage(q: string, r: SearchResult, all = false): string {
+  const total = r.totals.artists + r.totals.albums + r.totals.songs;
+  const searched = q.length >= 2;
+  const head = (title: Key, shown: number, n: number) =>
+    `<h2>${esc(t(title))} <small>${esc(shown < n ? t('search.showing', { n: shown, total: n.toLocaleString(htmlLang()) }) : n.toLocaleString(htmlLang()))}</small></h2>`;
+  const song = (s: { title: string; slug: string; artist: string; artist_slug: string }) =>
+    `<li><a href="/musica/${esc(s.artist_slug)}/${esc(s.slug)}">${seloMini(s.artist_slug)}<span class="hit"><span class="ttl">${esc(s.title)}</span><span class="by">${esc(s.artist)}</span></span></a></li>`;
   let body = `
-<header class="page-head"><p class="eyebrow">${esc(t('search.eyebrow'))}</p><h1>${esc(q ? t('search.resultsFor', { q }) : t('search.title'))}</h1></header>
-<form class="hero-search page-search" action="/busca" role="search">
-  <label class="sr-only" for="bq">${esc(t('search.label'))}</label>
-  <input id="bq" name="q" type="search" value="${esc(q)}" placeholder="${esc(t('search.placeholder'))}" autocomplete="off" enterkeyhint="search">
-  <button class="btn" type="submit">${esc(t('search.label'))}</button>
-</form>`;
-  if (q.length >= 2) {
-    body += sec(esc(t('search.artists')), r.artists.map((a) => `<li><a href="/artista/${esc(a.slug)}">${esc(a.name)}</a></li>`));
+<header class="page-head search-head"><h1>${esc(searched ? t('search.resultsFor', { q }) : t('search.title'))}</h1>${searchForm('bq', q, !q)}</header>`;
+  if (searched && total) {
+    if (r.artists.length) body += `<section class="result">${head('search.artists', r.artists.length, r.totals.artists)}
+  <ul class="artist-hits">${r.artists.map((a) => `<li><a href="/artista/${esc(a.slug)}">${seloMini(a.slug, 'is-mid')}<span class="hit"><span class="ttl">${esc(a.name)}</span><span class="by">${count('count.songs', a.songs)}</span></span></a></li>`).join('')}</ul></section>`;
+    const songs = r.songs.length ? `<section class="result">${head('search.songs', r.songs.length, r.totals.songs)}<ul class="hits">${r.songs.map(song).join('')}</ul></section>` : '';
     // Disco de dois ou mais artistas aparece uma vez, com o link do álbum em cada artista.
-    body += sec(esc(t('search.albums')), groupSharedAlbums(r.albums).map((a) => `<li><a href="/album/${esc(a.artists[0]!.slug)}/${esc(a.slug)}">${esc(a.title)}</a><small class="muted">${
-      a.artists.length === 1 ? esc(a.artists[0]!.name)
-        : a.artists.map((ar) => `<a href="/album/${esc(ar.slug)}/${esc(a.slug)}">${esc(ar.name)}</a>`).join(' · ')}</small></li>`));
-    body += sec(esc(t('search.songs')), r.songs.map((s) => `<li><a href="/musica/${esc(s.artist_slug)}/${esc(s.slug)}">${esc(s.title)}</a><small class="muted">${esc(s.artist)}</small></li>`));
-    if (!r.artists.length && !r.albums.length && !r.songs.length) {
-      body += `<section class="empty-state"><p>${esc(t('search.nothing'))}</p><p><a class="btn btn-ghost" href="/artistas">${esc(t('search.seeArtists'))}</a></p></section>`;
-    }
+    const albums = r.albums.length ? `<section class="result">${head('search.albums', r.albums.length, r.totals.albums)}<ul class="hits">${groupSharedAlbums(r.albums).map((a) => a.artists.length === 1
+      ? `<li><a href="/album/${esc(a.artists[0]!.slug)}/${esc(a.slug)}">${seloMini(a.artists[0]!.slug)}<span class="hit"><span class="ttl">${esc(a.title)}</span><span class="by">${esc(a.artists[0]!.name)}</span></span></a></li>`
+      : `<li class="hit-shared">${seloMini(a.artists[0]!.slug)}<span class="hit"><a class="ttl" href="/album/${esc(a.artists[0]!.slug)}/${esc(a.slug)}">${esc(a.title)}</a><span class="by">${a.artists.map((ar) => `<a href="/album/${esc(ar.slug)}/${esc(a.slug)}">${esc(ar.name)}</a>`).join(' · ')}</span></span></li>`).join('')}</ul></section>` : '';
+    body += `<div class="${songs && albums ? 'result-cols' : ''}">${songs}${albums}</div>`;
+    const cut = r.artists.length < r.totals.artists || r.albums.length < r.totals.albums || r.songs.length < r.totals.songs;
+    if (cut) body += all ? `<p class="result-more muted">${esc(t('search.refine'))}</p>`
+      : `<p class="result-more"><a class="btn btn-ghost" href="/busca?q=${encodeURIComponent(q)}&amp;tudo=1">${esc(t('search.more'))}</a></p>`;
+  } else if (searched) {
+    const sug = r.suggestions;
+    body += `<section class="no-result"><p>${esc(t('search.nothing'))}</p>
+  ${sug.artists.length || sug.songs.length ? `<h2>${esc(t('search.similar'))}</h2><ul class="hits">${sug.artists.map((a) => `<li><a href="/artista/${esc(a.slug)}">${seloMini(a.slug)}<span class="hit"><span class="ttl">${esc(a.name)}</span><span class="by">${esc(t('search.artists'))}</span></span></a></li>`).join('')}${sug.songs.map(song).join('')}</ul>` : ''}
+  <p><a class="btn btn-ghost" href="/artistas">${esc(t('search.seeArtists'))}</a></p></section>`;
   } else {
     if (q) body += `<p class="muted">${esc(t('search.min'))}</p>`;
     // Estado vazio: dicas e exemplos que existem no catálogo (conferidos em produção em 2026-12-08).
     body += `<section class="search-tips">
   <h2>${esc(t('search.tipsTitle'))}</h2>
-  <ul class="muted"><li>${esc(t('search.tipName'))}</li><li>${esc(t('search.tipAccent'))}</li></ul>
-  <p>${esc(t('search.examples'))}</p>
-  <ul class="search-examples">${SEARCH_EXAMPLES.map((e) => `<li><a class="btn btn-ghost btn-sm" href="/busca?q=${encodeURIComponent(e)}">${esc(e)}</a></li>`).join('')}</ul>
+  <ul class="tips"><li>${esc(t('search.tipName'))}</li><li>${esc(t('search.tipAccent'))}</li></ul>
+  <h2>${esc(t('search.examples'))}</h2>
+  <ul class="search-examples">${SEARCH_EXAMPLES.map((e) => `<li><a class="btn btn-ghost" href="/busca?q=${encodeURIComponent(e)}">${esc(e)}</a></li>`).join('')}</ul>
 </section>`;
   }
-  return page(q ? t('search.pageTitle', { q }) : t('search.title'), body, { q, active: 'busca' });
+  return page(q ? t('search.pageTitle', { q }) : t('search.title'), body, { q, active: 'busca', noSearch: true });
 }

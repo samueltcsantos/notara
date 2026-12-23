@@ -1,12 +1,11 @@
-// Interações da Notara: tema, letra sob demanda, abas, copiar. Sem dependências.
+// Interações da Notara: tema, menus, abas, tamanho da letra e copiar. Sem dependências.
 (function () {
   'use strict';
 
   // Textos traduzidos vêm do servidor em <body data-i18n="{...}">; o português é o fallback.
   var MSG = {
-    'lyrics.loading': 'Carregando letra…', 'lyrics.unavailable': 'Letra ainda não disponível.',
-    'lyrics.noSynced': 'Esta letra não tem versão sincronizada.', 'lyrics.loadError': 'Não foi possível carregar a letra. Tente de novo.',
-    'lyrics.nothingToCopy': 'Nada para copiar.', 'lyrics.copied': 'Copiado!', 'lyrics.copyFailed': 'Não foi possível copiar',
+    'lyrics.unavailable': 'Letra ainda não disponível.', 'lyrics.nothingToCopy': 'Nada para copiar.',
+    'lyrics.copied': 'Copiado!', 'lyrics.copyFailed': 'Não foi possível copiar',
     'lyrics.copiedStatus': 'Letra copiada.', 'lyrics.copyManual': 'Copie manualmente.',
     'dev.copied': 'Copiado', 'dev.copyFail': 'Selecione e copie'
   };
@@ -15,15 +14,15 @@
     for (var k in fromServer) { if (Object.prototype.hasOwnProperty.call(fromServer, k)) MSG[k] = fromServer[k]; }
   } catch (e) { /* mantém o padrão */ }
 
-  // ---- Menu de idioma: fecha ao clicar fora ou com Esc ----
+  // ---- Menus (idioma, baixar): fecham ao clicar fora ou com Esc ----
   document.addEventListener('click', function (ev) {
-    document.querySelectorAll('details[data-lang-menu][open]').forEach(function (d) {
+    document.querySelectorAll('details[data-menu][open]').forEach(function (d) {
       if (!d.contains(ev.target)) d.removeAttribute('open');
     });
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape') return;
-    document.querySelectorAll('details[data-lang-menu][open]').forEach(function (d) {
+    document.querySelectorAll('details[data-menu][open]').forEach(function (d) {
       d.removeAttribute('open');
       var s = d.querySelector('summary'); if (s) s.focus();
     });
@@ -64,55 +63,58 @@
 
     var copyValue = target.closest('[data-action="copy-value"]');
     if (copyValue) copyFrom(copyValue);
+
+    if (target.closest('[data-action="smaller"]')) setSize(size - 1);
+    if (target.closest('[data-action="larger"]')) setSize(size + 1);
   });
 
-  // ---- Letra sob demanda (ao abrir a música) ----
-  function fill(panel, data) {
-    var texto = panel.querySelector('[data-pane="texto"]');
-    var lrc = panel.querySelector('[data-pane="lrc"]');
-    texto.textContent = data.plain || MSG['lyrics.unavailable'];
-    lrc.textContent = data.synced || MSG['lyrics.noSynced'];
-    panel.setAttribute('data-loaded', '1');
+  // Setas entre as abas (padrão de teclado para role="tab").
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+    var tab = ev.target instanceof Element ? ev.target.closest('[role="tab"]') : null;
+    if (!tab) return;
+    var tabs = Array.prototype.slice.call(tab.parentNode.querySelectorAll('[role="tab"]'));
+    var next = tabs[(tabs.indexOf(tab) + (ev.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    selectTab(next.closest('.panel'), next);
+    next.focus();
+  });
+
+  // ---- Tamanho da letra (0 a 4; 1 é o padrão). O theme-init.js aplica o valor salvo antes do primeiro paint. ----
+  var saved = root.getAttribute('data-letra');
+  var size = saved === null ? 1 : Number(saved);
+  function setSize(n) {
+    size = Math.min(4, Math.max(0, n));
+    root.setAttribute('data-letra', String(size));
+    try { localStorage.setItem('notara-letra', String(size)); } catch (e) { /* ignora */ }
+    syncSize();
   }
+  function syncSize() {
+    document.querySelectorAll('[data-action="smaller"]').forEach(function (b) { b.disabled = size === 0; });
+    document.querySelectorAll('[data-action="larger"]').forEach(function (b) { b.disabled = size === 4; });
+  }
+  syncSize();
+
   function setStatus(panel, msg) {
     var s = panel.querySelector('[data-status]');
     if (s) s.textContent = msg || '';
   }
-  function loadPanel(panel) {
-    if (panel.getAttribute('data-loaded') === '1' || panel.getAttribute('data-loading') === '1') return;
-    var id = panel.getAttribute('data-song-id');
-    panel.setAttribute('data-loading', '1');
-    setStatus(panel, MSG['lyrics.loading']);
-    fetch('/dados/letra/' + encodeURIComponent(id), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
-      .then(function (r) {
-        if (r.status === 404) { fill(panel, {}); setStatus(panel, ''); return null; }
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
-      .then(function (data) { if (data) { fill(panel, data); setStatus(panel, ''); } })
-      .catch(function () { setStatus(panel, MSG['lyrics.loadError']); })
-      .finally(function () { panel.removeAttribute('data-loading'); });
-  }
-  document.querySelectorAll('details.track').forEach(function (d) {
-    d.addEventListener('toggle', function () {
-      if (d.open) { var p = d.querySelector('.panel'); if (p) loadPanel(p); }
-    });
-  });
 
   // ---- Copiar ----
+  var timer = null, oldLabel = '';
   function copyLyrics(panel, btn) {
     if (!panel) return;
-    var visible = panel.querySelector('[role="tabpanel"]:not([hidden])');
+    var visible = panel.querySelector('[data-pane]:not([hidden])');
     var text = visible ? visible.textContent.trim() : '';
-    if (!text || text === MSG['lyrics.unavailable'] || text === MSG['lyrics.noSynced']) {
+    if (!text || text === MSG['lyrics.unavailable']) {
       setStatus(panel, MSG['lyrics.nothingToCopy']);
       return;
     }
     var done = function (ok) {
-      var old = btn.textContent;
-      btn.textContent = ok ? MSG['lyrics.copied'] : MSG['lyrics.copyFailed'];
+      var label = btn.querySelector('[data-label]') || btn;
+      if (timer) { clearTimeout(timer); } else { oldLabel = label.textContent; }
+      label.textContent = ok ? MSG['lyrics.copied'] : MSG['lyrics.copyFailed'];
       setStatus(panel, ok ? MSG['lyrics.copiedStatus'] : MSG['lyrics.copyManual']);
-      setTimeout(function () { btn.textContent = old; }, 1800);
+      timer = setTimeout(function () { label.textContent = oldLabel; timer = null; setStatus(panel, ''); }, 2500);
     };
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
@@ -129,11 +131,6 @@
     document.body.removeChild(ta);
     return ok;
   }
-
-  // Páginas de música já trazem a letra no HTML (data-loaded="1").
-  document.querySelectorAll('.panel:not([data-loaded="1"])').forEach(function (p) {
-    if (!p.closest('details')) loadPanel(p);
-  });
 
   // ---- Copiar o valor de um campo (chave de API, código Pix) ----
   function copyFrom(btn) {
