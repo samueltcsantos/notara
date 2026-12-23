@@ -111,14 +111,19 @@ export interface ArtistListItem { name: string; slug: string; country_code: stri
 const LETTER_SQL = `(SELECT CASE WHEN x ~ '^[A-Z]' THEN left(x, 1) ELSE '#' END
   FROM (SELECT upper(immutable_unaccent(regexp_replace(btrim(ar.name), '^(the|os|as|o|a)\\s+', '', 'i'))) x) t)`;
 
-export const ARTISTS_PER_PAGE = 10;
+// Ordem da lista: "#" primeiro, depois A–Z pela mesma regra da inicial ("The Beatles" fica no B).
+const SORT_SQL = `(${LETTER_SQL} <> '#'), ${LETTER_SQL}, lower(immutable_unaccent(regexp_replace(btrim(ar.name), '^(the|os|as|o|a)\\s+', '', 'i'))), ar.id`;
+
+export const ARTISTS_PER_PAGE = 100;
+
+export interface LetterCount { l: string; n: number }
 
 export interface ArtistPage {
   items: ArtistListItem[];
   total: number;
   page: number;
   pages: number;
-  letters: string[]; // iniciais que têm artistas (respeitando o filtro de país)
+  letters: LetterCount[]; // iniciais que têm artistas, com a quantidade (respeitando o filtro de país)
 }
 
 /** Lista paginada no banco: devolve só a página pedida (com contagem de músicas só dessas linhas). */
@@ -134,7 +139,7 @@ export async function listArtistsPage(opts: { letra: string | null; pais: 'BR' |
 
   const [count, letters] = await Promise.all([
     pool.query(`SELECT count(*)::int n FROM artists ar ${fullWhere}`, params),
-    pool.query(`SELECT DISTINCT ${LETTER_SQL} l FROM artists ar ${baseWhere}`),
+    pool.query(`SELECT ${LETTER_SQL} l, count(*)::int n FROM artists ar ${baseWhere} GROUP BY 1`),
   ]);
   const total: number = count.rows[0].n;
   const pages = Math.max(1, Math.ceil(total / perPage));
@@ -144,12 +149,12 @@ export async function listArtistsPage(opts: { letra: string | null; pais: 'BR' |
     `SELECT ar.name, ar.slug, ar.country_code, ar.image_key IS NOT NULL has_photo, left(ar.image_sha256, 10) photo_v,
             (SELECT count(*)::int FROM songs s WHERE s.primary_artist_id = ar.id) songs
        FROM artists ar ${fullWhere}
-      ORDER BY lower(immutable_unaccent(ar.name)), ar.id
+      ORDER BY ${SORT_SQL}
       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     [...params, perPage, (page - 1) * perPage],
   )).rows as ArtistListItem[];
 
-  return { items, total, page, pages, letters: letters.rows.map((r) => r.l as string) };
+  return { items, total, page, pages, letters: letters.rows as LetterCount[] };
 }
 
 export const ADMIN_ARTISTS_PER_PAGE = 10;

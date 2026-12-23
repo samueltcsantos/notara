@@ -19,6 +19,7 @@ import {
   getAlbumsPage, getAlbum, updateAlbum, getAlbumCover,
   ValidationError, ConflictError, PHOTO_MAX_BYTES,
 } from './services/artists.ts';
+import { searchCatalog, emptySearch, SEARCH_LIMIT, SEARCH_LIMIT_ALL } from './services/search.ts';
 import { getSongLyrics, plainTextOf, lrcTextOf, lrcDisplayOf, downloadName } from './services/lyrics.ts';
 import { artistPage, albumPage, artistsPage, songPage, homePage, searchPage } from './views/catalog.ts';
 import { adminPage, editArtistPage, editAlbumPage } from './views/admin.ts';
@@ -100,11 +101,11 @@ app.use((req, res, next) => {
     .catch(() => { res.locals.user = null; next(); });
 });
 
-// Preenche o cabeçalho conforme a sessão (o marcador <!--NAV--> fica no layout).
+// Preenche o cabeçalho conforme a sessão (o marcador <!--NAV:…--> fica no layout).
 app.use((req, res, next) => {
   const send = res.send.bind(res) as (b?: unknown) => express.Response;
   res.send = ((body?: unknown) => {
-    if (typeof body === 'string' && body.includes('<!--NAV-->')) {
+    if (typeof body === 'string' && body.includes('<!--NAV')) {
       body = fillNav(body, res.locals.user, req.originalUrl);
       res.set('Cache-Control', 'private, no-store'); // HTML depende da sessão
     }
@@ -127,19 +128,6 @@ const wrap = (fn: express.RequestHandler): express.RequestHandler => (req, res, 
 const SHOW_DRAFT = () => process.env.SHOW_DRAFT === 'true';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function search(q: string) {
-  const p = [`%${q.trim().toLowerCase()}%`];
-  const N = (c: string) => `immutable_unaccent(lower(${c}))`;
-  const [artists, albums, songs] = await Promise.all([
-    pool.query(`SELECT name, slug FROM artists WHERE ${N('name')} LIKE immutable_unaccent($1) ORDER BY name LIMIT 20`, p),
-    pool.query(`SELECT al.title, al.slug, ar.name artist, ar.slug artist_slug FROM albums al JOIN artists ar ON ar.id=al.artist_id
-                WHERE ${N('al.title')} LIKE immutable_unaccent($1) ORDER BY al.title LIMIT 20`, p),
-    pool.query(`SELECT s.title, s.slug, ar.name artist, ar.slug artist_slug FROM songs s JOIN artists ar ON ar.id=s.primary_artist_id
-                WHERE ${N('s.title')} LIKE immutable_unaccent($1) ORDER BY s.title LIMIT 30`, p),
-  ]);
-  return { artists: artists.rows, albums: albums.rows, songs: songs.rows };
-}
-
 // ---------- Público ----------
 app.get('/', wrap(async (_req, res) => res.send(homePage(await listArtists()))));
 
@@ -160,8 +148,9 @@ app.get('/artistas', wrap(async (req, res) => {
 }));
 
 app.get('/busca', wrap(async (req, res) => {
-  const q = String(req.query.q ?? '').trim();
-  res.send(searchPage(q, q.length >= 2 ? await search(q) : { artists: [], albums: [], songs: [] }));
+  const q = String(req.query.q ?? '').trim().slice(0, 200);
+  const all = req.query.tudo === '1';
+  res.send(searchPage(q, q.length >= 2 ? await searchCatalog(q, all ? SEARCH_LIMIT_ALL : SEARCH_LIMIT) : emptySearch(), all));
 }));
 
 app.get('/artista/:slug', wrap(async (req, res) => {
@@ -243,8 +232,9 @@ app.get(/^\/download\/letra\/([0-9a-f-]{36})\.(txt|lrc)$/i, wrap(async (req, res
 app.get('/health', wrap(async (_req, res) => { await pool.query('SELECT 1'); res.json({ ok: true }); }));
 
 app.get('/dados/busca', wrap(async (req, res) => {
-  const q = String(req.query.q ?? '').trim();
-  res.json(q.length >= 2 ? await search(q) : { artists: [], albums: [], songs: [] });
+  const q = String(req.query.q ?? '').trim().slice(0, 200);
+  const r = q.length >= 2 ? await searchCatalog(q) : emptySearch();
+  res.json({ artists: r.artists.map(({ name, slug }) => ({ name, slug })), albums: r.albums, songs: r.songs });
 }));
 
 // ---------- Login / sessão ----------

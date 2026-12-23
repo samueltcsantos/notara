@@ -78,7 +78,7 @@ export function fromAcceptLanguage(header: string | undefined): Locale | null {
 
 /** Mensagens usadas pelo JavaScript do navegador (vão num atributo data-i18n). */
 export function jsMessages(): Record<string, string> {
-  const keys: Key[] = ['lyrics.loading', 'lyrics.unavailable', 'lyrics.noSynced', 'lyrics.loadError', 'lyrics.nothingToCopy',
+  const keys: Key[] = ['lyrics.unavailable', 'lyrics.nothingToCopy',
     'lyrics.copied', 'lyrics.copyFailed', 'lyrics.copiedStatus', 'lyrics.copyManual', 'dev.copied', 'dev.copyFail'];
   return Object.fromEntries(keys.map((k) => [k, t(k)]));
 }

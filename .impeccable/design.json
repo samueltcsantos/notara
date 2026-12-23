@@ -1,0 +1,415 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T13:53:16.142258+00:00",
+  "title": "Design System: Notara",
+  "extensions": {
+    "colorMeta": {
+      "cobalto": {
+        "role": "primary",
+        "displayName": "Cobalto",
+        "canonical": "#1238a8",
+        "tonalRamp": [
+          "#0e1a3f",
+          "#0d297a",
+          "#133aae",
+          "#184ce3",
+          "#4a73ec",
+          "#7f9cf1",
+          "#b3c4f7",
+          "#eaeefa"
+        ]
+      },
+      "cobalto-claro": {
+        "role": "primary",
+        "displayName": "Cobalto claro",
+        "canonical": "#2a4fc0",
+        "tonalRamp": [
+          "#131c3a",
+          "#182e6f",
+          "#23419e",
+          "#2d55ce",
+          "#5b7adb",
+          "#8aa1e6",
+          "#bac8f0",
+          "#eceff9"
+        ]
+      },
+      "laranja-acao": {
+        "role": "secondary",
+        "displayName": "Laranja de ação",
+        "canonical": "#c93a10",
+        "tonalRamp": [
+          "#40180c",
+          "#7d240a",
+          "#b3340e",
+          "#e94313",
+          "#f06c45",
+          "#f5977b",
+          "#f9c2b1",
+          "#fbeeea"
+        ]
+      },
+      "laranja-acao-hover": {
+        "role": "secondary",
+        "displayName": "Laranja de ação, hover",
+        "canonical": "#a92e0a",
+        "tonalRamp": [
+          "#41170b",
+          "#7f2308",
+          "#b6320b",
+          "#ed410e",
+          "#f46a42",
+          "#f79579",
+          "#fac1b0",
+          "#fbede9"
+        ]
+      },
+      "laranja-texto": {
+        "role": "secondary",
+        "displayName": "Laranja de texto",
+        "canonical": "#b8340d",
+        "tonalRamp": [
+          "#41180c",
+          "#7e2409",
+          "#b4330d",
+          "#eb4211",
+          "#f26c44",
+          "#f6967a",
+          "#f9c1b1",
+          "#fbede9"
+        ]
+      },
+      "fundo": {
+        "role": "neutral",
+        "displayName": "Papel azulado",
+        "canonical": "#f3f5f9",
+        "tonalRamp": [
+          "#1c2330",
+          "#2d3c5a",
+          "#405681",
+          "#5470a8",
+          "#7990bc",
+          "#a0b0d0",
+          "#c7d0e3",
+          "#eff1f6"
+        ]
+      },
+      "superficie": {
+        "role": "neutral",
+        "displayName": "Branco",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#434343",
+          "#616161",
+          "#7e7e7e",
+          "#9b9b9b",
+          "#b8b8b8",
+          "#d5d5d5",
+          "#f2f2f2"
+        ]
+      },
+      "superficie-2": {
+        "role": "neutral",
+        "displayName": "Azul-névoa",
+        "canonical": "#e8ecf5",
+        "tonalRamp": [
+          "#1a2232",
+          "#29395e",
+          "#3b5287",
+          "#4c6baf",
+          "#738cc2",
+          "#9cadd4",
+          "#c5cfe6",
+          "#eef1f6"
+        ]
+      },
+      "linha": {
+        "role": "neutral",
+        "displayName": "Linha",
+        "canonical": "#cfd6e4",
+        "tonalRamp": [
+          "#1e232f",
+          "#313d56",
+          "#46587c",
+          "#5a72a1",
+          "#7f91b7",
+          "#a4b1cc",
+          "#c9d1e1",
+          "#eff1f5"
+        ]
+      },
+      "controle": {
+        "role": "neutral",
+        "displayName": "Borda de controle",
+        "canonical": "#7f8aa3",
+        "tonalRamp": [
+          "#21242b",
+          "#383f4e",
+          "#515a70",
+          "#697692",
+          "#8a94ab",
+          "#acb3c4",
+          "#ced2dc",
+          "#f1f2f4"
+        ]
+      },
+      "tinta": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#14161c",
+        "tonalRamp": [
+          "#21242b",
+          "#383e4f",
+          "#505871",
+          "#697393",
+          "#8a92ac",
+          "#acb2c4",
+          "#ced2dc",
+          "#f1f1f4"
+        ]
+      },
+      "tinta-2": {
+        "role": "neutral",
+        "displayName": "Tinta suave",
+        "canonical": "#4a5264",
+        "tonalRamp": [
+          "#22242b",
+          "#39404d",
+          "#525b6f",
+          "#6b7690",
+          "#8c95aa",
+          "#adb4c3",
+          "#cfd3db",
+          "#f1f2f4"
+        ]
+      },
+      "barra-indice": {
+        "role": "neutral",
+        "displayName": "Barra do índice",
+        "canonical": "#9fb0e3",
+        "tonalRamp": [
+          "#151e37",
+          "#1e3168",
+          "#2c4695",
+          "#395bc3",
+          "#647fd2",
+          "#91a4df",
+          "#becaec",
+          "#edeff8"
+        ]
+      },
+      "selo-laranja": {
+        "role": "tertiary",
+        "displayName": "Selo laranja",
+        "canonical": "#cf3c10",
+        "tonalRamp": [
+          "#40180c",
+          "#7d240a",
+          "#b3340e",
+          "#e94412",
+          "#f16d45",
+          "#f5977b",
+          "#f9c2b1",
+          "#fbeeea"
+        ]
+      },
+      "selo-verde": {
+        "role": "tertiary",
+        "displayName": "Selo verde",
+        "canonical": "#0a7a4c",
+        "tonalRamp": [
+          "#0c402b",
+          "#0a7d4e",
+          "#0fb26f",
+          "#13e891",
+          "#46f0aa",
+          "#7cf4c3",
+          "#b2f9db",
+          "#eafbf4"
+        ]
+      },
+      "selo-amarelo": {
+        "role": "tertiary",
+        "displayName": "Selo amarelo",
+        "canonical": "#f4b90a",
+        "tonalRamp": [
+          "#42340a",
+          "#816205",
+          "#b98d08",
+          "#f1b70a",
+          "#f7c93f",
+          "#f9d877",
+          "#fce8af",
+          "#fcf7e9"
+        ]
+      },
+      "selo-rosa": {
+        "role": "tertiary",
+        "displayName": "Selo rosa",
+        "canonical": "#f7a8bd",
+        "tonalRamp": [
+          "#400d1a",
+          "#7b0b29",
+          "#b1103b",
+          "#e6154d",
+          "#ee4874",
+          "#f37d9c",
+          "#f8b2c5",
+          "#fbeaee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Pergunta da home."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Título de página."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Seções."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto geral."
+      },
+      "lyrics": {
+        "displayName": "Letra",
+        "purpose": "Letra da música."
+      },
+      "selo": {
+        "displayName": "Selo",
+        "purpose": "Nome dentro do disco."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-2",
+        "value": "0 14px 30px -16px rgba(18, 38, 100, .38)",
+        "purpose": "Menus e capa grande."
+      }
+    ],
+    "motion": [
+      {
+        "name": "giro-selo",
+        "value": "rotate .5s cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Hover do selo."
+      },
+      {
+        "name": "cor",
+        "value": ".15s",
+        "purpose": "Hover de botões."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "selos-3",
+        "value": "600px"
+      },
+      {
+        "name": "desktop",
+        "value": "768px"
+      },
+      {
+        "name": "song-aside",
+        "value": "1000px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ação principal.",
+      "html": "<button class=\"ds-btn\">Buscar</button>",
+      "css": ".ds-btn{font-family:Archivo,system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;border:1px solid #c93a10;background:#c93a10;color:#fff}.ds-btn:hover{background:#a92e0a}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:3px solid #1238a8;outline-offset:2px}"
+    },
+    {
+      "name": "Botão de contorno",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Ação secundária.",
+      "html": "<button class=\"ds-ghost\">Cancelar</button>",
+      "css": ".ds-ghost{font-family:Archivo,system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;border:1px solid #7f8aa3;background:transparent;color:#14161c}.ds-ghost:hover{border-color:#b8340d;color:#b8340d}.ds-ghost:active{transform:translateY(1px)}.ds-ghost:focus-visible{outline:3px solid #1238a8;outline-offset:2px}"
+    },
+    {
+      "name": "Selo",
+      "kind": "custom",
+      "description": "Identidade do artista sem foto.",
+      "html": "<div class=\"ds-selo\"><b>Legião Urbana</b><i></i><span>131 músicas</span></div>",
+      "css": ".ds-selo{font-family:Archivo,system-ui,sans-serif;position:relative;width:170px;aspect-ratio:1;border-radius:50%;background:#0a7a4c;color:#fff;text-align:center}.ds-selo b{position:absolute;inset:13% 14% auto;font-size:20px;line-height:1.02;font-weight:800;font-stretch:78%}.ds-selo i{position:absolute;left:42.5%;top:42.5%;width:15%;aspect-ratio:1;border-radius:50%;background:#f3f5f9}.ds-selo span{position:absolute;inset:64% 0 auto;font-size:13px;font-weight:600}"
+    },
+    {
+      "name": "Campo de busca",
+      "kind": "input",
+      "refersTo": "big-search",
+      "description": "Campo grande da home.",
+      "html": "<div class=\"ds-search\"><input aria-label=\"Buscar\" placeholder=\"Artista, título ou os dois\"></div>",
+      "css": ".ds-search{display:flex;padding:6px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #7f8aa3}.ds-search input{font-family:Archivo,system-ui,sans-serif;flex:1;min-height:48px;border:0;padding:0 12px;font-size:18px;color:#14161c;outline:0}.ds-search:focus-within{outline:3px solid #1238a8;outline-offset:2px}"
+    },
+    {
+      "name": "Topo",
+      "kind": "nav",
+      "description": "Navegação principal.",
+      "html": "<nav class=\"ds-nav\"><b>Notara</b><a href=\"#\" aria-current=\"page\">Início</a><a href=\"#\">Artistas</a></nav>",
+      "css": ".ds-nav{font-family:Archivo,system-ui,sans-serif;display:flex;gap:20px;align-items:center;min-height:64px;padding:0 24px;background:#1238a8}.ds-nav b{color:#fff;font-size:26px;font-weight:850;font-stretch:118%}.ds-nav a{color:#d3dcfa;font-weight:600;text-decoration:none}.ds-nav a:hover{color:#fff}.ds-nav a[aria-current]{color:#fff;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:8px}.ds-nav a:focus-visible{outline:3px solid #ffd05a}"
+    },
+    {
+      "name": "Linha de faixa",
+      "kind": "custom",
+      "description": "Item da lista de músicas.",
+      "html": "<a class=\"ds-track\" href=\"#\"><span>1</span><b>Via Láctea</b><span>2:07</span></a>",
+      "css": ".ds-track{font-family:Archivo,system-ui,sans-serif;display:flex;align-items:center;gap:14px;min-height:48px;padding:6px 8px;border-radius:8px;color:#4a5264;text-decoration:none}.ds-track b{flex:1;color:#14161c;font-weight:600}.ds-track:hover{background:#e8ecf5}.ds-track:focus-visible{outline:3px solid #1238a8;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Selo de disco",
+    "overview": "O Notara parece a caixa de discos de uma loja: cada artista tem um selo redondo, chapado, com o nome composto dentro. Isso existe porque quase nenhum artista tem foto; a identidade precisa sair do nome e da cor, não de imagem.\n\nA moldura é azul cobalto e o resto fica claro e quieto. A cor viva mora nos selos e na ação. A letra da música é a página mais importante e a mais simples: texto grande, controles em uma linha e nada competindo.",
+    "keyCharacteristics": [
+      "Selos chapados em seis cores, sempre a mesma cor para o mesmo artista",
+      "Uma família só, Archivo, com largura variável: larga em títulos, estreita nos selos",
+      "Laranja reservado para o que se toca",
+      "Listas com linha fina, sem cartões",
+      "Tema claro e escuro com os mesmos papéis"
+    ],
+    "rules": [
+      {
+        "name": "The Laranja é ação Rule",
+        "body": "Laranja fora dos selos significa toque: botão, link, controle. Nunca use em texto comum ou decoração.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cor do artista Rule",
+        "body": "A cor do selo sai do slug (`seloColor`), então é igual em todas as telas. Não escolha à mão.",
+        "section": "colors"
+      },
+      {
+        "name": "The Largura faz a hierarquia Rule",
+        "body": "Títulos usam a letra larga (112% a 118%), selos usam a estreita (78%), leitura usa a normal. Não traga outra família.",
+        "section": "typography"
+      },
+      {
+        "name": "The Plano por padrão Rule",
+        "body": "Sombra só em menu flutuante e na capa real de álbum. Selo nunca tem brilho, sulco ou relevo.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** usar `selo()` e `seloMini()` de `server/src/views/selo.ts` para representar artista.",
+      "**Do** manter alvos de toque com 44px ou mais e campos com 16px.",
+      "**Do** colocar a letra logo abaixo de título e controles, sem clique extra.",
+      "**Do** usar os tokens de `:root`; todo token de cor precisa de valor nos dois temas."
+    ],
+    "donts": [
+      "**Don't** usar `style=\"\"` inline: a CSP bloqueia.",
+      "**Don't** exibir silhueta ou foto genérica quando falta foto; o selo já resolve.",
+      "**Don't** pôr rótulo pequeno acima do título nas páginas novas.",
+      "**Don't** depender só da cor do selo para identificar alguém: o nome está sempre junto."
+    ]
+  }
+}

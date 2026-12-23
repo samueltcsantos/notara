@@ -208,11 +208,15 @@ Coleções (todas com `createdAt/updatedAt`, `_id` ObjectId + `uuid` público qu
 - Scripts de ingestão idempotentes, com `--dry-run` e logs JSON sem segredos nem letras.
 - Não alterar o `.env` real; novas variáveis entram primeiro no `.env.example` (sem valores).
 
-## 8. UI (padrão OTUNAC, aplicado em 2026-12-02)
+## 8. UI ("Selo de disco", redesenho de 2026-12-23)
 
-- CSS único em `server/public/style.css` (tokens em `:root`, claro/escuro). Zero `style=""` inline. Mudou o CSS/JS → subir `?v=` em `views/layout.ts`.
+- Regras visuais em [DESIGN.md](DESIGN.md); público e propósito em [PRODUCT.md](PRODUCT.md). Fonte Archivo servida de `server/public/fonts` (a CSP não aceita fonte externa).
+- Artista sem foto é um selo de disco: `selo()` / `seloMini()` em `server/src/views/selo.ts`. A cor sai do slug; não escolher à mão.
+- A letra abre direto na página da música (não há mais carregamento sob demanda na lista). Tamanho da letra fica no navegador (`data-letra`).
+- Busca do site: `searchCatalog` em `services/search.ts`; aceita artista e título juntos, com sugestões quando não acha. `?tudo=1` mostra mais. A busca da API paga (`/api/v1`) continua a antiga.
+- CSS único em `server/public/style.css` (tokens em `:root`, claro/escuro). Zero `style=""` inline. O `?v=` do CSS e do JS sai do conteúdo do arquivo, sem ajuste manual.
 - Celular (`max-width: 767.98px`): barra inferior fixa (Início, Artistas, Buscar, Conta/Entrar) com `aria-current`; o topo esconde a navegação e os botões `.hide-mobile`. Alvos ≥ 44px, inputs 16px, `min-width: 0` em itens de flex/grid, títulos longos com reticências.
-- Marcadores do layout preenchidos por sessão em `fillNav` (`<!--NAV-->`, `<!--ACCT:x-->`, `<!--ADMINONLY-->…<!--/ADMINONLY-->`). HTML com sessão sai com `Cache-Control: private, no-store`.
+- Marcadores do layout preenchidos por sessão em `fillNav` (`<!--NAV:chave-->`, `<!--ACCT:x-->`, `<!--ADMINONLY-->…<!--/ADMINONLY-->`). HTML com sessão sai com `Cache-Control: private, no-store`.
 - Contas: `/cadastrar` cria usuário com papel `user` (nunca admin); `/conta`; usuário logado sem admin em `/admin` recebe 403 (sem loop de login).
 - Admin edita artista em `/admin/artistas/:slug/editar` (nome, país, bio, trocar/remover foto). **O slug não muda ao renomear.** A URL da foto leva `?v=<sha>` para não servir cache antigo.
 - Verificação visual: scripts da skill `ui-mobile-otunac` (Playwright num venv no scratchpad), 1366px e 390px. No Git Bash, rodar com `MSYS_NO_PATHCONV=1`; testar envio de texto acentuado pelo navegador, não pelo curl do Windows (manda ANSI).
@@ -228,8 +232,8 @@ Coleções (todas com `createdAt/updatedAt`, `_id` ObjectId + `uuid` público qu
 
 ## 10. Discografia paginada e capa do álbum (2026-12-02)
 
-- Página do artista: **10 álbuns por página** (`?pagina=N`, além da última redireciona), ordenados por nº de faixas (maiores primeiro) e título. Cada álbum mostra só as **10 primeiras faixas** + link "Ver as N músicas do álbum"; a lista completa fica em `/album/:artista/:album`. Serviço: `getAlbumsPage` / `getAlbum` em `services/artists.ts` (constantes `ALBUMS_PER_PAGE`, `TRACKS_PREVIEW`).
-- Capa: migration `005_capa_album.sql` (`albums.cover_key/url/sha256/mime`). Objeto em `notara/albums/v1/{sha256}.{ext}` (mesma validação da foto do artista: JPEG/PNG/WebP por magic bytes, até 5 MB), servido por proxy em `/media/albuns/:id/capa?v=<sha>`. Sem capa, mostra a inicial do título.
+- Página do artista: **10 álbuns por página** (`?pagina=N`, além da última redireciona), ordenados por nº de faixas (maiores primeiro) e título. Só o primeiro álbum vem aberto. Cada álbum mostra só as **10 primeiras faixas** + link "Ver as N músicas do álbum"; a lista completa fica em `/album/:artista/:album`. Serviço: `getAlbumsPage` / `getAlbum` em `services/artists.ts` (constantes `ALBUMS_PER_PAGE`, `TRACKS_PREVIEW`).
+- Capa: migration `005_capa_album.sql` (`albums.cover_key/url/sha256/mime`). Objeto em `notara/albums/v1/{sha256}.{ext}` (mesma validação da foto do artista: JPEG/PNG/WebP por magic bytes, até 5 MB), servido por proxy em `/media/albuns/:id/capa?v=<sha>`. Sem capa, mostra um selo na cor do artista.
 - Admin edita álbum em `/admin/album/:artista/:album/editar` (título, tipo, enviar/trocar/remover capa). **O slug não muda.** Link "Editar álbum" aparece (só para admin) na página do artista e na do álbum.
 
 ## 11. Importação completa — todas as músicas dos 500 artistas (plano em etapas)
